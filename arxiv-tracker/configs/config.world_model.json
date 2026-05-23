@@ -1,0 +1,292 @@
+{
+  // ==================================================
+  // Search Configuration
+  // ==================================================
+  "search_settings": {
+    "search_days": 14,
+    "max_results": 100,
+    "max_results_per_source": {}
+  },
+
+  // ==================================================
+  // Data Source Configuration
+  // ==================================================
+  "data_sources": {
+    "enabled": [
+      "arxiv"
+    ],
+    "journals": [],
+    "reports_by_source": true,
+    "arxiv": {
+      "fetch_timeout_seconds": 180
+    }
+  },
+
+  // ==================================================
+  // Run Lock Configuration
+  // ==================================================
+  "run_lock": {
+    "max_age_hours": 12
+  },
+
+  // ==================================================
+  // ArXiv Target Domain Configuration
+  // ==================================================
+  "target_domains": {
+    "domains": [
+      "cs.LG",
+      "cs.AI",
+      "cs.RO",
+      "cs.CV"
+    ]
+  },
+
+  // ==================================================
+  // Keyword Configuration
+  // ==================================================
+  "keywords": {
+    "primary_keywords": {
+      "weight": 1.0,
+      "keywords": [
+        "world model",
+        "latent dynamics",
+        "model-based reinforcement learning",
+        "RSSM",
+        "DreamerV3",
+        "JEPA",
+        "video prediction",
+        "model-based planning",
+        "diffusion world model",
+        "transformer world model",
+        "state space model"
+      ]
+    },
+    "enable_reference_extraction": true,
+    "reference_keywords_config": {
+      "max_keywords": 10,
+      "similarity_threshold": 0.75,
+      "weight_distribution": {
+        "high_importance": {
+          "weight": 1.0,
+          "count": 3
+        },
+        "medium_importance": {
+          "weight": 0.2,
+          "count": 5
+        },
+        "low_importance": {
+          "weight": 0.1,
+          "count": 2
+        }
+      }
+    },
+    "research_context": "世界模型架构设计与训练，包括 RSSM、Transformer-based、JEPA 等，及其在 RL 规划中的应用。"
+  },
+
+  // ==================================================
+  // Scoring Configuration
+  // ==================================================
+  "scoring_settings": {
+    "keyword_relevance_score": {
+      "max_score_per_keyword": 10
+    },
+    "author_bonus": {
+      "enabled": false,
+      "expert_authors": [],
+      "bonus_points": 5.0
+    },
+    "passing_score_formula": {
+      "base_score": 1.5,
+      "weight_coefficient": 2.5
+    },
+    "include_all_in_report": true
+  },
+
+  // ==================================================
+  // Path Configuration
+  // ==================================================
+  "paths": {
+    "data_dir": "data/world_model",
+    "reference_pdfs": "data/world_model/reference_pdfs",
+    "reports": "data/world_model/reports",
+    "downloaded_pdfs": "data/world_model/downloaded_pdfs",
+    "history_dir": "data/world_model/history"
+  },
+
+  // ==================================================
+  // Keyword Trend Tracking Configuration
+  // ==================================================
+  "keyword_tracker": {
+    "enabled": true,
+    "database": {
+      "path": "data/world_model/keywords/keywords.db"
+    },
+    "normalization": {
+      "enabled": true,
+      "batch_size": 25
+    },
+    "trend_view": {
+      "default_days": 30
+    },
+    "charts": {
+      "bar_chart": {
+        "top_n": 15
+      },
+      "trend_chart": {
+        "top_n": 5
+      }
+    },
+    "report": {
+      "enabled": true,
+      "frequency": "weekly"
+    }
+  },
+
+  // ==================================================
+  // Notification Configuration
+  // ==================================================
+  "notifications": {
+    "enabled": true,
+    "on_success": true,
+    "on_failure": true,
+    "attach_reports": true,
+    "top_n": 5,
+    "channels": {
+      "email": {
+        "enabled": false
+      },
+      "wechat_work": {
+        "enabled": true
+      },
+      "dingtalk": {
+        "enabled": false
+      },
+      "telegram": {
+        "enabled": false
+      },
+      "slack": {
+        "enabled": false
+      },
+      "generic_webhook": {
+        "enabled": false
+      }
+    }
+  },
+
+  // ==================================================
+  // Retry Configuration
+  // ==================================================
+  "retry": {
+    "max_attempts": 5,
+    "min_wait": 2,
+    "max_wait": 60
+  },
+
+  // ==================================================
+  // Logging Configuration
+  // ==================================================
+  "logging": {
+    "rotation_type": "time",
+    "keep_days": 30
+  },
+
+  // ==================================================
+  // Concurrency Configuration
+  // ==================================================
+  "concurrency": {
+    "enabled": true,
+    "workers": 2
+  },
+
+  // ==================================================
+  // PDF Parser Configuration
+  // ==================================================
+  "pdf_parser": {
+    "mode": "mineru",
+    "mineru_model_version": "vlm",
+    "poll_interval": 3,
+    "poll_timeout": 300
+  },
+
+  // ==================================================
+  // Report Configuration
+  // ==================================================
+  "report_settings": {
+    "enable_html_report": true,
+    "enable_markdown_report": true
+  },
+
+  // ==================================================
+  // Auto-update Configuration
+  // ==================================================
+  "auto_update": {
+    "enabled": true
+  },
+
+  // ==================================================
+  // Token Tracking Configuration
+  // ==================================================
+  "token_tracking": {
+    "enabled": true
+  },
+
+  // ==================================================
+  // Network Proxy Configuration
+  // ==================================================
+  "proxy": {
+    "enabled": false,
+    "url": "",
+    "no_proxy": "localhost,127.0.0.1",
+    "scope": {
+      "arxiv": true,
+      "openalex": false,
+      "semantic_scholar": false,
+      "llm_api": false,
+      "notifications": false,
+      "update_check": false
+    }
+  },
+
+  // ==================================================
+  // WebDAV Sync Configuration
+  // ==================================================
+  "webdav": {
+    "enabled": false,
+    "remote_path": "/arxiv-daily-researcher/world_model/",
+    "sync_mode": "after_report",
+    "cron_schedule": "0 23 * * *",
+    "sync_configs": true,
+    "sync_history": false,
+    "sync_keywords": false,
+    "sync_reports": false
+  },
+
+  // ==================================================
+  // Trend Research Mode Configuration
+  // ==================================================
+  "trend_research": {
+    "default_date_range_days": 365,
+    "max_results": 500,
+    "sort_order": "ascending",
+    "report_position": "end",
+    "generate_tldr": true,
+    "tldr_batch_size": 10,
+    "output_formats": [
+      "markdown",
+      "html"
+    ],
+    "enabled_skills": [
+      "comprehensive_analysis"
+    ]
+  },
+
+  // ==================================================
+  // WikiLLM Export Configuration
+  // ==================================================
+  "wiki_export": {
+    "enabled": true,
+    "wiki_base_path": "F:/1.Git-Repository/Vibe_Coding_Projects/LLM_Wiki_Base",
+    "domain": "world_model",
+    "only_qualified": true
+  }
+}
