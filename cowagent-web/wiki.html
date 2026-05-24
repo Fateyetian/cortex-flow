@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Research Wiki</title>
+<link rel="icon" href="assets/favicon.ico" type="image/x-icon">
+<link rel="stylesheet" href="assets/vendor/fontawesome/css/all.min.css">
+<link rel="stylesheet" href="assets/vendor/fonts/inter/inter.css">
+<script src="assets/vendor/tailwind/tailwind.min.js"></script>
+<script src="assets/vendor/markdown-it/markdown-it.min.js"></script>
+<link id="hljs-light" rel="stylesheet" href="assets/vendor/highlightjs/styles/github.min.css">
+<link id="hljs-dark"  rel="stylesheet" href="assets/vendor/highlightjs/styles/github-dark.min.css" disabled>
+<script src="assets/vendor/highlightjs/highlight.min.js"></script>
+<script src="assets/vendor/highlightjs/languages/python.min.js"></script>
+<script src="assets/vendor/highlightjs/languages/bash.min.js"></script>
+<link rel="stylesheet" href="assets/css/wiki.css">
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: { extend: { fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'] } } }
+  };
+</script>
+</head>
+<body class="font-sans bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200">
+
+<div id="wiki-layout">
+
+  <!-- 顶栏 -->
+  <div id="wiki-topbar">
+    <a href="/wiki" class="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-bold text-base no-underline">
+      <i class="fas fa-brain"></i> Research Wiki
+    </a>
+    <div class="flex-1"></div>
+    <button id="topbar-inbox-btn" onclick="toggleInbox()"
+      class="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+      <i class="fas fa-inbox"></i>
+      <span>Inbox</span>
+      <span id="topbar-inbox-count" class="hidden bg-indigo-500 text-white text-xs rounded-full px-1.5 py-0.5 font-bold">0</span>
+    </button>
+    <a href="/chat" class="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+      <i class="fas fa-comments"></i> 对话
+    </a>
+    <button id="topbar-auth-btn" onclick="handleAuthBtn()"
+      class="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+      <i class="fas fa-user"></i> <span id="topbar-auth-label">登录</span>
+    </button>
+    <button onclick="toggleDark()" class="px-2.5 py-1.5 rounded-md text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+      <i id="dark-icon" class="fas fa-moon text-sm"></i>
+    </button>
+  </div>
+
+  <!-- 主体 -->
+  <div id="wiki-body">
+
+    <!-- 左侧栏 -->
+    <div id="wiki-sidebar">
+      <div id="wiki-search-wrap">
+        <input id="wiki-search" type="text" placeholder="搜索知识页..." oninput="filterTree(this.value)">
+      </div>
+      <div id="wiki-tree-wrap"></div>
+
+      <!-- Inbox 面板 -->
+      <div id="wiki-inbox-panel" class="hidden">
+        <div id="wiki-inbox-header" onclick="toggleInboxPanel()">
+          <i class="fas fa-inbox text-indigo-500"></i>
+          <span>待处理素材</span>
+          <span id="wiki-inbox-badge" class="inbox-badge">0</span>
+          <i id="wiki-inbox-arrow" class="fas fa-chevron-right wiki-group-arrow ml-auto"></i>
+        </div>
+        <div id="wiki-inbox-body" class="hidden">
+          <div id="wiki-inbox-list"></div>
+          <div id="wiki-progress-wrap" class="hidden">
+            <div class="wiki-progress-bar-bg"><div id="wiki-progress-fill" class="wiki-progress-bar-fill" style="width:0%"></div></div>
+            <div id="wiki-progress-text" class="text-xs text-slate-400 mt-1"></div>
+          </div>
+          <div id="wiki-process-result" class="hidden"></div>
+          <button id="wiki-process-btn" onclick="processInbox()">
+            <i class="fas fa-play mr-1"></i> 处理全部
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧内容区 -->
+    <div id="wiki-content">
+      <!-- 空状态 -->
+      <div id="wiki-empty">
+        <i class="fas fa-book-open text-slate-300 dark:text-slate-600"></i>
+        <p class="text-slate-400 dark:text-slate-500">从左侧选择一个知识页</p>
+      </div>
+
+      <!-- 查看模式 -->
+      <div id="wiki-view-mode" class="hidden flex flex-col flex-1 overflow-hidden">
+        <div id="wiki-content-header">
+          <div id="wiki-page-title"></div>
+          <div id="wiki-path-badge" class="text-xs text-slate-400 font-mono hidden sm:block"></div>
+          <button id="wiki-edit-btn" onclick="startEdit()">
+            <i class="fas fa-pen mr-1"></i> 编辑
+          </button>
+        </div>
+        <div id="wiki-view-body" class="wiki-markdown"></div>
+      </div>
+
+      <!-- 编辑模式 -->
+      <div id="wiki-edit-mode" class="hidden flex flex-col flex-1 overflow-hidden">
+        <div id="wiki-content-header">
+          <div id="wiki-edit-title" class="wiki-page-title flex-1 text-base font-semibold text-slate-700 dark:text-slate-300"></div>
+          <button id="wiki-save-btn" onclick="saveEdit()"><i class="fas fa-check mr-1"></i> 保存</button>
+          <button id="wiki-cancel-btn" onclick="cancelEdit()"><i class="fas fa-times mr-1"></i> 取消</button>
+        </div>
+        <div id="wiki-editor">
+          <div id="wiki-editor-pane">
+            <div id="wiki-editor-label">Markdown 源码</div>
+            <textarea id="wiki-editor-textarea" spellcheck="false" oninput="syncPreview()"></textarea>
+          </div>
+          <div id="wiki-preview-pane">
+            <div id="wiki-preview-label">预览</div>
+            <div id="wiki-preview-body" class="wiki-markdown"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 登录模态框 -->
+<div id="wiki-login-modal" style="display:none">
+  <div id="wiki-login-box">
+    <h3><i class="fas fa-lock mr-2 text-indigo-500"></i>需要登录才能编辑</h3>
+    <div id="wiki-login-err">密码错误，请重试</div>
+    <input id="wiki-pwd-input" type="password" placeholder="输入访问密码" onkeydown="if(event.key==='Enter')doLogin()">
+    <button id="wiki-login-submit" onclick="doLogin()">登录</button>
+    <span id="wiki-login-cancel" onclick="closeLoginModal()">取消</span>
+  </div>
+</div>
+
+<script>
+// ── 全局状态 ──
+const md = window.markdownit({ html: false, linkify: true, typographer: false,
+  highlight(str, lang) {
+    if (lang && hljs.getLanguage(lang)) {
+      try { return '<pre><code class="hljs language-' + lang + '">' + hljs.highlight(str, {language: lang}).value + '</code></pre>'; } catch(_) {}
+    }
+    return '<pre><code class="hljs">' + md.utils.escapeHtml(str) + '</code></pre>';
+  }
+});
+
+let isAuthed = false;
+let authRequired = false;
+let currentPath = null;
+let currentContent = '';
+let treeData = null;
+let inboxData = [];
+let inboxOpen = false;
+
+// ── 初始化 ──
+async function init() {
+  applyStoredTheme();
+  await checkAuth();
+  await loadTree();
+  await loadInbox();
+  const urlPath = new URLSearchParams(location.search).get('path');
+  if (urlPath) openFile(urlPath);
+}
+
+// ── 主题 ──
+function applyStoredTheme() {
+  if (localStorage.getItem('wiki-dark') === '1') {
+    document.documentElement.classList.add('dark');
+    document.getElementById('dark-icon').className = 'fas fa-sun text-sm';
+    document.getElementById('hljs-light').disabled = true;
+    document.getElementById('hljs-dark').disabled = false;
+  }
+}
+function toggleDark() {
+  const isDark = document.documentElement.classList.toggle('dark');
+  localStorage.setItem('wiki-dark', isDark ? '1' : '0');
+  document.getElementById('dark-icon').className = isDark ? 'fas fa-sun text-sm' : 'fas fa-moon text-sm';
+  document.getElementById('hljs-light').disabled = isDark;
+  document.getElementById('hljs-dark').disabled = !isDark;
+}
+
+// ── 认证 ──
+async function checkAuth() {
+  try {
+    const r = await fetch('/auth/check');
+    const d = await r.json();
+    authRequired = d.auth_required;
+    isAuthed = !d.auth_required || d.authenticated;
+  } catch(_) { isAuthed = false; authRequired = false; }
+  updateAuthUI();
+}
+
+function updateAuthUI() {
+  const label = document.getElementById('topbar-auth-label');
+  label.textContent = isAuthed && authRequired ? '退出' : (authRequired ? '登录' : '');
+  document.getElementById('topbar-auth-btn').style.display = authRequired ? '' : 'none';
+}
+
+function handleAuthBtn() {
+  if (isAuthed && authRequired) {
+    fetch('/auth/logout', {method:'POST'}).then(() => { isAuthed = false; updateAuthUI(); updateEditBtn(); });
+  } else {
+    showLoginModal();
+  }
+}
+
+function showLoginModal(callback) {
+  window._loginCallback = callback || null;
+  document.getElementById('wiki-login-modal').style.display = 'flex';
+  document.getElementById('wiki-pwd-input').value = '';
+  document.getElementById('wiki-login-err').style.display = 'none';
+  setTimeout(() => document.getElementById('wiki-pwd-input').focus(), 50);
+}
+function closeLoginModal() {
+  document.getElementById('wiki-login-modal').style.display = 'none';
+  window._loginCallback = null;
+}
+async function doLogin() {
+  const pwd = document.getElementById('wiki-pwd-input').value;
+  const r = await fetch('/auth/login', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({password: pwd})});
+  const d = await r.json();
+  if (d.status === 'success') {
+    isAuthed = true;
+    closeLoginModal();
+    updateAuthUI();
+    updateEditBtn();
+    if (window._loginCallback) { window._loginCallback(); window._loginCallback = null; }
+  } else {
+    document.getElementById('wiki-login-err').style.display = 'block';
+  }
+}
+
+function requireAuth(cb) {
+  if (!authRequired || isAuthed) { cb(); return; }
+  showLoginModal(cb);
+}
+
+// ── 目录树 ──
+async function loadTree() {
+  try {
+    const r = await fetch('/api/wiki/list');
+    const d = await r.json();
+    if (d.status !== 'success') return;
+    treeData = d;
+    renderTree(d, '');
+  } catch(_) {}
+}
+
+const DOMAIN_LABELS = {
+  'agentic_rl': 'Agentic RL 算法',
+  'world_model': '世界模型（AGI）',
+  'strategy_game': '策略游戏 Benchmark',
+};
+const SUBDIR_LABELS = { 'papers': '论文', 'concepts': '概念', 'ideas': 'Ideas' };
+
+function renderTree(data, filter) {
+  const wrap = document.getElementById('wiki-tree-wrap');
+  wrap.innerHTML = '';
+  const q = filter.toLowerCase();
+
+  // root files first (index.md, log.md etc — skip them in wiki)
+  const topGroups = data.tree || [];
+
+  if (topGroups.length === 0) {
+    wrap.innerHTML = '<div class="text-xs text-slate-400 px-3 py-4 text-center">知识库为空</div>';
+    return;
+  }
+
+  for (const group of topGroups) {
+    // top-level group = domain
+    const domainLabel = DOMAIN_LABELS[group.dir] || group.dir;
+    const groupEl = document.createElement('div');
+    groupEl.className = 'wiki-group';
+
+    // overview file shortcut
+    const overviewFile = (group.files || []).find(f => f.name === '_overview.md');
+    const otherFiles = (group.files || []).filter(f => f.name !== '_overview.md');
+
+    const headerEl = document.createElement('div');
+    headerEl.className = 'wiki-group-header';
+    headerEl.innerHTML = `<i class="fas fa-chevron-right wiki-group-arrow open" id="arr-${group.dir}"></i>
+      <i class="fas fa-layer-group text-indigo-400 text-xs"></i>
+      <span>${domainLabel}</span>`;
+    if (overviewFile) {
+      headerEl.title = '点击展开/折叠，双击查看概览';
+      headerEl.ondblclick = () => openFile(`${group.dir}/${overviewFile.name}`);
+    }
+    const childWrap = document.createElement('div');
+    childWrap.id = `grp-${group.dir}`;
+
+    headerEl.onclick = () => {
+      childWrap.classList.toggle('hidden');
+      document.getElementById(`arr-${group.dir}`).classList.toggle('open');
+    };
+    groupEl.appendChild(headerEl);
+    groupEl.appendChild(childWrap);
+
+    // sub-groups (papers / concepts / ideas)
+    for (const sub of (group.children || [])) {
+      const subLabel = SUBDIR_LABELS[sub.dir] || sub.dir;
+      const matchedFiles = (sub.files || []).filter(f => !q || f.title.toLowerCase().includes(q) || f.name.toLowerCase().includes(q));
+      if (q && matchedFiles.length === 0) continue;
+
+      const subEl = document.createElement('div');
+      subEl.className = 'wiki-subgroup';
+      const subHeader = document.createElement('div');
+      subHeader.className = 'wiki-subgroup-header';
+      subHeader.innerHTML = `<i class="fas fa-chevron-right wiki-group-arrow open" id="arr-${group.dir}-${sub.dir}"></i>
+        <i class="fas fa-folder text-amber-400 text-xs"></i> ${subLabel} <span class="text-slate-400 text-xs">(${matchedFiles.length})</span>`;
+      const subFiles = document.createElement('div');
+      subFiles.id = `grp-${group.dir}-${sub.dir}`;
+
+      subHeader.onclick = () => {
+        subFiles.classList.toggle('hidden');
+        document.getElementById(`arr-${group.dir}-${sub.dir}`).classList.toggle('open');
+      };
+      subEl.appendChild(subHeader);
+
+      for (const f of matchedFiles) {
+        const fpath = `${group.dir}/${sub.dir}/${f.name}`;
+        const fEl = document.createElement('div');
+        fEl.className = 'wiki-file-item';
+        fEl.dataset.path = fpath;
+        fEl.innerHTML = `<i class="fas fa-file-lines text-slate-300 text-xs"></i> ${escHtml(f.title || f.name.replace('.md',''))}`;
+        fEl.onclick = () => openFile(fpath);
+        subFiles.appendChild(fEl);
+      }
+      subEl.appendChild(subFiles);
+      childWrap.appendChild(subEl);
+    }
+
+    // standalone files (not in subgroups, not overview)
+    for (const f of otherFiles) {
+      if (q && !f.title.toLowerCase().includes(q) && !f.name.toLowerCase().includes(q)) continue;
+      const fpath = `${group.dir}/${f.name}`;
+      const fEl = document.createElement('div');
+      fEl.className = 'wiki-file-item';
+      fEl.dataset.path = fpath;
+      fEl.innerHTML = `<i class="fas fa-file-lines text-slate-300 text-xs"></i> ${escHtml(f.title || f.name.replace('.md',''))}`;
+      fEl.onclick = () => openFile(fpath);
+      childWrap.appendChild(fEl);
+    }
+
+    wrap.appendChild(groupEl);
+  }
+}
+
+function filterTree(q) { if (treeData) renderTree(treeData, q); }
+
+// ── 打开文件 ──
+async function openFile(path) {
+  currentPath = path;
+  history.replaceState(null, '', `/wiki?path=${encodeURIComponent(path)}`);
+
+  // 高亮目录树
+  document.querySelectorAll('.wiki-file-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.path === path);
+  });
+
+  try {
+    const r = await fetch(`/api/wiki/read?path=${encodeURIComponent(path)}`);
+    const d = await r.json();
+    if (d.status !== 'success') return;
+    currentContent = d.content;
+    showViewMode(path, d.content);
+  } catch(_) {}
+}
+
+function showViewMode(path, content) {
+  document.getElementById('wiki-empty').classList.add('hidden');
+  document.getElementById('wiki-edit-mode').classList.add('hidden');
+  const vm = document.getElementById('wiki-view-mode');
+  vm.classList.remove('hidden');
+  vm.style.display = 'flex';
+
+  const title = path.split('/').pop().replace('.md', '').replace(/_/g, ' ');
+  document.getElementById('wiki-page-title').textContent = title;
+  document.getElementById('wiki-path-badge').textContent = path;
+  document.getElementById('wiki-view-body').innerHTML = md.render(content);
+  document.getElementById('wiki-view-body').querySelectorAll('pre code').forEach(el => hljs.highlightElement(el));
+  updateEditBtn();
+
+  // 内部 wiki 链接跳转
+  document.getElementById('wiki-view-body').querySelectorAll('a').forEach(a => {
+    const href = a.getAttribute('href');
+    if (!href || /^https?:\/\//.test(href) || !href.endsWith('.md')) return;
+    a.addEventListener('click', e => {
+      e.preventDefault();
+      const parts = path.split('/'); parts.pop();
+      const resolved = resolveRelPath(parts.join('/'), href);
+      openFile(resolved);
+    });
+    a.style.cursor = 'pointer';
+  });
+}
+
+function resolveRelPath(dir, href) {
+  const segs = dir ? dir.split('/') : [];
+  for (const s of href.split('/')) {
+    if (s === '..') segs.pop();
+    else if (s !== '.') segs.push(s);
+  }
+  return segs.join('/');
+}
+
+function updateEditBtn() {
+  const btn = document.getElementById('wiki-edit-btn');
+  if (!authRequired || isAuthed) {
+    btn.innerHTML = '<i class="fas fa-pen mr-1"></i> 编辑';
+  } else {
+    btn.innerHTML = '<i class="fas fa-lock mr-1"></i> 登录后编辑';
+  }
+}
+
+// ── 编辑 ──
+function startEdit() {
+  requireAuth(() => {
+    document.getElementById('wiki-view-mode').classList.add('hidden');
+    document.getElementById('wiki-view-mode').style.display = '';
+    const em = document.getElementById('wiki-edit-mode');
+    em.classList.remove('hidden');
+    em.style.display = 'flex';
+    const title = currentPath.split('/').pop().replace('.md','').replace(/_/g,' ');
+    document.getElementById('wiki-edit-title').textContent = title;
+    document.getElementById('wiki-editor-textarea').value = currentContent;
+    syncPreview();
+    document.getElementById('wiki-editor-textarea').focus();
+  });
+}
+
+function syncPreview() {
+  const src = document.getElementById('wiki-editor-textarea').value;
+  const preview = document.getElementById('wiki-preview-body');
+  preview.innerHTML = md.render(src);
+  preview.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el));
+}
+
+function cancelEdit() {
+  document.getElementById('wiki-edit-mode').classList.add('hidden');
+  document.getElementById('wiki-edit-mode').style.display = '';
+  const vm = document.getElementById('wiki-view-mode');
+  vm.classList.remove('hidden');
+  vm.style.display = 'flex';
+}
+
+async function saveEdit() {
+  const content = document.getElementById('wiki-editor-textarea').value;
+  try {
+    const r = await fetch('/api/wiki/write', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({path: currentPath, content})
+    });
+    const d = await r.json();
+    if (d.status === 'success') {
+      currentContent = content;
+      cancelEdit();
+      showViewMode(currentPath, content);
+    } else if (d.status === 'error' && d.message === 'Unauthorized') {
+      isAuthed = false;
+      showLoginModal(() => saveEdit());
+    } else {
+      alert('保存失败：' + (d.message || '未知错误'));
+    }
+  } catch(e) { alert('保存失败：' + e.message); }
+}
+
+// ── Inbox ──
+async function loadInbox() {
+  try {
+    const r = await fetch('/api/wiki/inbox');
+    const d = await r.json();
+    if (d.status !== 'success') return;
+    inboxData = d.files || [];
+    renderInbox();
+  } catch(_) {}
+}
+
+function renderInbox() {
+  const panel = document.getElementById('wiki-inbox-panel');
+  const badge = document.getElementById('wiki-inbox-badge');
+  const count = inboxData.length;
+
+  // topbar badge
+  const topCount = document.getElementById('topbar-inbox-count');
+  topCount.textContent = count;
+  topCount.classList.toggle('hidden', count === 0);
+
+  if (count === 0) { panel.classList.add('hidden'); return; }
+  panel.classList.remove('hidden');
+  badge.textContent = count;
+
+  const list = document.getElementById('wiki-inbox-list');
+  list.innerHTML = '';
+  for (const f of inboxData) {
+    const icon = f.type === 'pdf' ? '📄' : f.type === 'md' ? '📝' : '📎';
+    const row = document.createElement('div');
+    row.className = 'inbox-file-row';
+    row.innerHTML = `<span>${icon}</span>
+      <span class="inbox-file-name" title="${escHtml(f.name)}">${escHtml(f.name)}</span>
+      <span class="inbox-file-size">${f.size_fmt}</span>`;
+    list.appendChild(row);
+  }
+}
+
+function toggleInbox() {
+  const body = document.getElementById('wiki-inbox-body');
+  const panel = document.getElementById('wiki-inbox-panel');
+  panel.classList.remove('hidden');
+  body.classList.toggle('hidden');
+  const arrow = document.getElementById('wiki-inbox-arrow');
+  inboxOpen = !body.classList.contains('hidden');
+  arrow.classList.toggle('open', inboxOpen);
+}
+
+function toggleInboxPanel() { toggleInbox(); }
+
+async function processInbox() {
+  requireAuth(async () => {
+    const btn = document.getElementById('wiki-process-btn');
+    const progressWrap = document.getElementById('wiki-progress-wrap');
+    const progressFill = document.getElementById('wiki-progress-fill');
+    const progressText = document.getElementById('wiki-progress-text');
+    const resultEl = document.getElementById('wiki-process-result');
+
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> 处理中...';
+    progressWrap.classList.remove('hidden');
+    resultEl.classList.add('hidden');
+    progressFill.style.width = '5%';
+    progressText.textContent = '正在处理...';
+
+    try {
+      const r = await fetch('/api/wiki/process', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({})
+      });
+      const d = await r.json();
+
+      progressFill.style.width = '100%';
+
+      if (d.status === 'success') {
+        const results = d.results || [];
+        const ok = results.filter(x => x.status === 'ok').length;
+        const dup = results.filter(x => x.status === 'duplicate').length;
+        const err = results.filter(x => x.status === 'error').length;
+        const total = results.length;
+
+        progressText.textContent = `完成 ${total} 个文件`;
+        resultEl.className = 'wiki-process-result process-result-ok';
+        resultEl.innerHTML = `✅ 处理完成<br>
+          • 新入库：<b>${ok}</b> 篇<br>
+          • 重复跳过：<b>${dup}</b> 篇<br>
+          • 失败：<b>${err}</b> 篇`;
+        resultEl.classList.remove('hidden');
+
+        // 刷新
+        await loadInbox();
+        await loadTree();
+        inboxData = [];
+        renderInbox();
+      } else if (d.message === 'Unauthorized') {
+        isAuthed = false;
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-play mr-1"></i> 处理全部';
+        progressWrap.classList.add('hidden');
+        showLoginModal(() => processInbox());
+        return;
+      } else {
+        resultEl.className = 'wiki-process-result process-result-err';
+        resultEl.textContent = '❌ 处理失败：' + (d.message || '未知错误');
+        resultEl.classList.remove('hidden');
+      }
+    } catch(e) {
+      resultEl.className = 'wiki-process-result process-result-err';
+      resultEl.textContent = '❌ 网络错误：' + e.message;
+      resultEl.classList.remove('hidden');
+    }
+
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-play mr-1"></i> 重新处理';
+  });
+}
+
+// ── 工具 ──
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── 启动 ──
+init();
+</script>
+</body>
+</html>

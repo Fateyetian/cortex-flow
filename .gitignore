@@ -36,3 +36,11 @@ Thumbs.db
 .vscode/
 .idea/
 *.swp
+
+# Research brain
+tmp/
+_filtered/
+_inbox/_processed/
+knowledge/_inbox/_processed/
+scripts/*.json
+!scripts/package.json
