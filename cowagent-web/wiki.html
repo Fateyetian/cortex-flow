@@ -792,6 +792,40 @@ async function processInbox() {
 }
 
 // ── Review Queue ──
+
+function formatVenue(source, tags) {
+  // Parse source string for venue info
+  if (!source && !tags) return '';
+  const src = (source || '').toLowerCase();
+  const tagList = tags || [];
+
+  // Conference venue from tags
+  const confMatch = tagList.find(t => /^(ICML|ICLR|NeurIPS|AAAI|ACL|EMNLP|TMLR|CVPR|ICCV)\d*$/i.test(t));
+  if (confMatch) {
+    const m = confMatch.match(/^([A-Z]+)(\d+)$/i);
+    if (m) return m[1].toUpperCase() + ' ' + m[2];
+    return confMatch;
+  }
+
+  // Parse from source
+  if (src.includes('openreview')) {
+    if (src.includes('oral')) return 'OpenReview Oral';
+    if (src.includes('spotlight')) return 'OpenReview Spotlight';
+    return 'OpenReview';
+  }
+  if (src.includes('paperdigest')) return 'PaperDigest';
+  if (src.includes('arxiv')) return 'arXiv';
+  if (src.includes('web_search') || src.includes(':')) {
+    const parts = source.split(':');
+    if (parts.length > 1 && parts[1].length > 2) {
+      const v = parts[1].replace(/_/g,' ');
+      return v.replace(/20\d{2}$/, ' $&');
+    }
+  }
+  if (src.includes('hf_trending')) return 'HF Trending';
+  return '';
+}
+
 async function loadReviewQueue() {
   try {
     const r = await fetch('/api/wiki/review-queue');
@@ -830,66 +864,83 @@ function renderReviewQueue() {
     if (item.score >= 8.0) scoreClass = 'high';
     else if (item.score >= 6.0) scoreClass = 'mid';
 
-    const hasAbstract = item.abstract && item.abstract.length > 100;
-    const abstractText = (item.abstract || item.reason || '暂无摘要');
-    const abstractShort = abstractText.slice(0, 200) + (abstractText.length > 200 ? '...' : '');
-    const abstractFull = abstractText.length > 200 ? abstractText : '';
-    const abstractId = 'abs-' + item.id;
+    	    const hasAbstract = item.abstract && item.abstract.length > 60;
+	    const abstractText = (item.abstract || item.reason || '暂无摘要');
+	    const abstractShort = abstractText.slice(0, 250) + (abstractText.length > 250 ? '...' : '');
+	    const abstractFull = abstractText.length > 250 ? abstractText : '';
+	    const abstractId = 'abs-' + item.id;
 
-    // Build tag chips
-    const tags = (item.tags || []).slice(0, 6);
-    const tagChips = tags.map(t => {
-      let tc = 'tag-chip';
-      if (/^(ICML|ICLR|NeurIPS|AAAI|ACL|EMNLP)\d+$/.test(t)) tc += ' tag-conf';
-      else if (t === 'survey') tc += ' tag-survey';
-      else if (t === 'benchmark') tc += ' tag-bench';
-      return `<span class="${tc}">${escHtml(t)}</span>`;
-    }).join('');
+	    // Venue badge
+	    const venueBadge = formatVenue(item.source, item.tags);
 
-    // Arxiv link
-    const arxivLink = item.arxiv_id
-      ? `<a class="review-arxiv-link" href="https://arxiv.org/abs/${escHtml(item.arxiv_id)}" target="_blank"><i class="fas fa-external-link-alt mr-0.5"></i>arXiv:${escHtml(item.arxiv_id)}</a>`
-      : '';
+	    // Authors
+	    const authorsText = item.authors || '';
+	    const authorsFull = authorsText.length > 120;
+	    const authorsShort = authorsFull ? authorsText.slice(0, 110) + '…' : authorsText;
 
-    // Authors display
-    const authorsText = item.authors || '';
-    const authorsShort = authorsText.length > 80 ? authorsText.slice(0, 80) + '...' : authorsText;
+	    // Tags
+	    const tags = (item.tags || []).slice(0, 8);
+	    const tagChips = tags.map(t => {
+	      let tc = 'tag-chip';
+	      if (/^(ICML|ICLR|NeurIPS|AAAI|ACL|EMNLP|TMLR|CVPR|ICCV)\d*$/i.test(t)) tc += ' tag-conf';
+	      else if (/survey/i.test(t)) tc += ' tag-survey';
+	      else if (/benchmark/i.test(t)) tc += ' tag-bench';
+	      else if (/framework/i.test(t)) tc += ' tag-framework';
+	      return `<span class="${tc}">${escHtml(t)}</span>`;
+	    }).join('');
 
-    const titleHtml = item.url
-      ? `<a href="${escHtml(item.url)}" target="_blank" title="${escHtml(item.title)}">${escHtml(item.title)}</a>`
-      : escHtml(item.title);
+	    // Arxiv link
+	    const arxivLink = item.arxiv_id
+	      ? `<a class="review-arxiv-link" href="https://arxiv.org/abs/${escHtml(item.arxiv_id)}" target="_blank"><i class="fas fa-book-open mr-0.5"></i>arXiv:${escHtml(item.arxiv_id)}</a>`
+	      : '';
 
-    card.innerHTML = `
-      <div class="review-card-title">${titleHtml}</div>
-      ${authorsText ? `<div class="review-card-authors">${escHtml(authorsShort)}</div>` : ''}
-      <div class="review-card-meta">
-        <span class="review-card-score ${scoreClass}">${item.score.toFixed(1)}</span>
-        <span>${escHtml((item.domain||'').replace(/_/g,' '))}</span>
-        <span>${escHtml(item.source||'')}</span>
-        ${item.published ? `<span>${item.published.slice(0,10)}</span>` : ''}
-      </div>
-      ${arxivLink}
-      ${tagChips ? `<div class="review-card-tags">${tagChips}</div>` : ''}
-      <div class="review-card-abstract">
-        <div class="review-abstract-text" id="${abstractId}-short">${escHtml(abstractShort)}</div>
-        ${abstractFull ? `<div class="review-abstract-text hidden" id="${abstractId}-full">${escHtml(abstractFull)}</div>
-        <button class="review-expand-btn" onclick="toggleAbstract('${abstractId}')" id="${abstractId}-btn">展开全文</button>` : ''}
-      </div>
-      <div class="review-card-actions">
-        <button class="review-btn-accept" onclick="reviewAction('${item.id}','accept')">
-          <i class="fas fa-check mr-0.5"></i> 入库
-        </button>
-        <button class="review-btn-skip" onclick="reviewAction('${item.id}','skip')">
-          <i class="fas fa-forward mr-0.5"></i> 跳过
-        </button>
-        <button class="review-btn-reject" onclick="reviewAction('${item.id}','reject')">
-          <i class="fas fa-times mr-0.5"></i> 拒绝
-        </button>
-        <button class="review-btn-filter" onclick="reviewAction('${item.id}','filter')">
-          <i class="fas fa-filter mr-0.5"></i> 不相关
-        </button>
-      </div>`;
-    list.appendChild(card);
+	    // Bilingual title
+	    const titleZhHtml = item.title_zh
+	      ? `<div class="review-card-title-zh">${escHtml(item.title_zh)}</div>`
+	      : '';
+	    const titleHtml = item.url
+	      ? `<a href="${escHtml(item.url)}" target="_blank">${escHtml(item.title)}</a>`
+	      : escHtml(item.title);
+
+	    // Reason
+	    const reasonHtml = item.reason && item.reason.length < 150
+	      ? `<div class="review-card-reason">${escHtml(item.reason)}</div>` : '';
+
+	    card.innerHTML = `
+	      <div class="review-card-header">
+	        <span class="review-card-score ${scoreClass}">${item.score.toFixed(1)}</span>
+	        ${venueBadge ? `<span class="review-venue-badge">${venueBadge}</span>` : ''}
+	        <span class="review-card-domain">${escHtml((item.domain||'agentic_rl').replace(/_/g,' '))}</span>
+	        ${item.published ? `<span class="review-card-date">${escHtml(String(item.published).slice(0,10))}</span>` : ''}
+	      </div>
+	      <div class="review-card-title">${titleHtml}</div>
+	      ${titleZhHtml}
+	      ${authorsText ? `<div class="review-card-authors" title="${escHtml(authorsText.slice(0,350))}">${escHtml(authorsShort)}${authorsFull ? '<span class=\'review-authors-more\'> [+]</span>' : ''}</div>` : ''}
+	      ${reasonHtml}
+	      <div class="review-card-meta-row">
+	        ${arxivLink}
+	        ${tagChips ? `<div class="review-card-tags">${tagChips}</div>` : ''}
+	      </div>
+	      <div class="review-card-abstract">
+	        <div class="review-abstract-text" id="${abstractId}-short">${escHtml(abstractShort)}</div>
+	        ${abstractFull ? `<div class="review-abstract-text hidden" id="${abstractId}-full">${escHtml(abstractFull)}</div>
+	        <button class="review-expand-btn" onclick="toggleAbstract('${abstractId}')" id="${abstractId}-btn">展开全文</button>` : ''}
+	      </div>
+	      <div class="review-card-actions">
+	        <button class="review-btn-accept" onclick="reviewAction('${item.id}','accept')">
+	          <i class="fas fa-check mr-0.5"></i> 入库
+	        </button>
+	        <button class="review-btn-skip" onclick="reviewAction('${item.id}','skip')">
+	          <i class="fas fa-forward mr-0.5"></i> 跳过
+	        </button>
+	        <button class="review-btn-reject" onclick="reviewAction('${item.id}','reject')">
+	          <i class="fas fa-times mr-0.5"></i> 拒绝
+	        </button>
+	        <button class="review-btn-filter" onclick="reviewAction('${item.id}','filter')">
+	          <i class="fas fa-filter mr-0.5"></i> 不相关
+	        </button>
+	      </div>\`;
+	    list.appendChild(card);
   }
 }
 
