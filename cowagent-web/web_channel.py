@@ -4187,64 +4187,62 @@ class WikiReviewActionHandler:
 
                 td.record(item, "accept", reason)
 
-                ingested = False
-                ingest_path = ""
-                try:
-                    # 避免 CowAgent config.py 与 research-brain config.py 命名冲突
-                    _cow_config = _sys.modules.pop("config", None)
-                    import scorer, wiki_writer, deduplicator, hashlib
-                    if _cow_config is not None:
-                        _sys.modules["config"] = _cow_config
-                    from datetime import datetime as _dt
+                # Process scoring + ingest in background to avoid blocking
+                import threading as _th
+                def _process_accept():
+                    try:
+                        _cow_config = _sys.modules.pop("config", None)
+                        import scorer, wiki_writer, deduplicator, hashlib
+                        if _cow_config is not None:
+                            _sys.modules["config"] = _cow_config
+                        from datetime import datetime as _dt
 
-                    title = item.get("title", "")
-                    abstract = item.get("abstract", "")
-                    domain = item.get("domain", "agentic_rl")
-                    source = item.get("source", "review-queue")
-                    url = item.get("url", "")
+                        title = item.get("title", "")
+                        abstract = item.get("abstract", "")
+                        domain = item.get("domain", "agentic_rl")
+                        source = item.get("source", "review-queue")
+                        url = item.get("url", "")
 
-                    score_result = scorer.score_paper(title, abstract, domain)
-                    content_hash = hashlib.sha256(abstract.encode()).hexdigest()
+                        score_result = scorer.score_paper(title, abstract, domain)
+                        content_hash = hashlib.sha256(abstract.encode()).hexdigest()
 
-                    if not deduplicator.is_duplicate(content_hash):
-                        meta = {
-                            "id": content_hash[:16],
-                            "type": "paper",
-                            "domain": domain,
-                            "title": title,
-                            "title_zh": score_result.get("title_zh", ""),
-                            "authors": item.get("authors", ""),
-                            "arxiv_id": item.get("arxiv_id", ""),
-                            "url": url,
-                            "published": item.get("published", ""),
-                            "abstract": score_result.get("contribution", "") or abstract[:200],
-                            "contribution": score_result.get("contribution", ""),
-                            "tags": score_result.get("tags", []) + item.get("tags", []),
-                            "quality_score": score_result["score"],
-                            "analysis_a": score_result.get("analysis_a", {}),
-                            "analysis_b": score_result.get("analysis_b"),
-                        }
-                        path = wiki_writer.write_paper(meta, abstract, source)
-                        deduplicator.record(
-                            fragment_id=meta["id"],
-                            content_hash=content_hash,
-                            ftype="paper",
-                            domain=domain,
-                            title=title,
-                            url=url,
-                            source=source,
-                            created_at=_dt.now().isoformat(),
-                        )
-                        if path:
-                            ingested = True
-                            ingest_path = str(path)
-                except Exception as ingest_err:
-                    return json.dumps({"status": "error",
-                                       "message": f"ingest failed: {ingest_err}"})
+                        if not deduplicator.is_duplicate(content_hash):
+                            meta = {
+                                "id": content_hash[:16],
+                                "type": "paper",
+                                "domain": domain,
+                                "title": title,
+                                "title_zh": score_result.get("title_zh", ""),
+                                "authors": item.get("authors", ""),
+                                "arxiv_id": item.get("arxiv_id", ""),
+                                "url": url,
+                                "published": item.get("published", ""),
+                                "abstract": score_result.get("contribution", "") or abstract[:200],
+                                "contribution": score_result.get("contribution", ""),
+                                "tags": score_result.get("tags", []) + item.get("tags", []),
+                                "quality_score": score_result["score"],
+                                "analysis_a": score_result.get("analysis_a", {}),
+                                "analysis_b": score_result.get("analysis_b"),
+                            }
+                            wiki_writer.write_paper(meta, abstract, source)
+                            deduplicator.record(
+                                fragment_id=meta["id"],
+                                content_hash=content_hash,
+                                ftype="paper",
+                                domain=domain,
+                                title=title,
+                                url=url,
+                                source=source,
+                                created_at=_dt.now().isoformat(),
+                            )
+                    except Exception as e:
+                        logger.warning(f"[ReviewQueue] background accept failed for {item_id}: {e}")
+
+                _th.Thread(target=_process_accept, daemon=True).start()
 
                 return json.dumps({
                     "status": "success", "action": "accept", "id": item_id,
-                    "ingested": ingested, "path": ingest_path,
+                    "message": "queued for processing",
                 }, ensure_ascii=False)
 
             elif action == "reject":

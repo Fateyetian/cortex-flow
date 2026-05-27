@@ -973,6 +973,8 @@ async function reviewAction(itemId, action) {
     }
     const labelMap = {accept:'入库', skip:'跳过', reject:'拒绝', filter:'过滤'};
     try {
+      const card = document.getElementById(`review-${itemId}`);
+      if (card) card.style.opacity = '0.5';
       const r = await fetch('/api/wiki/review-queue/action', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
@@ -980,17 +982,21 @@ async function reviewAction(itemId, action) {
       });
       const d = await r.json();
       if (d.status === 'success') {
-        if (d.action === 'accept' && d.ingested) {
-          await loadTree();
+        if (action === 'accept') {
+          if (card) {
+            card.style.opacity = '1';
+            card.style.borderLeft = '3px solid #22c55e';
+            card.querySelector('.review-card-actions').innerHTML = '<span style="color:#16a34a;font-size:12px;font-weight:600">已加入处理队列</span>';
+            setTimeout(() => { if (card) { card.style.opacity = '0.5'; setTimeout(() => { if (card) card.remove(); }, 2000); } }, 1500);
+          }
+        } else {
+          if (card) card.remove();
         }
-        const card = document.getElementById(`review-${itemId}`);
-        if (card) card.remove();
         reviewData = reviewData.filter(x => x.id !== itemId);
-        if (reviewData.length === 0) {
-          document.getElementById('wiki-review-panel').classList.add('hidden');
-        }
         document.getElementById('wiki-review-badge').textContent = reviewData.length;
+        if (action === 'accept') await loadTree();
       } else {
+        if (card) card.style.opacity = '1';
         alert(labelMap[action] + '失败：' + (d.message || '未知错误'));
       }
     } catch(e) {
