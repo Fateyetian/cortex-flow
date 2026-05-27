@@ -433,14 +433,539 @@ html, body { height: 100%; margin: 0; }
   transition: width 0.3s;
 }
 
+/* ── Inbox 上传按钮 ── */
+#wiki-inbox-actions {
+  padding: 4px 10px;
+  display: flex;
+  gap: 6px;
+}
+#wiki-inbox-upload-btn {
+  flex: 1;
+  padding: 6px 0;
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px dashed #cbd5e1;
+  border-radius: 7px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+#wiki-inbox-upload-btn:hover { background: #e2e8f0; border-color: #6366f1; color: #6366f1; }
+.dark #wiki-inbox-upload-btn { background: #1e293b; color: #94a3b8; border-color: #475569; }
+.dark #wiki-inbox-upload-btn:hover { background: #2d3f55; }
+
 /* ── 滚动条 ── */
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
 .dark ::-webkit-scrollbar-thumb { background: #475569; }
 
+/* ── Review Queue 面板 ── */
+#wiki-review-panel {
+  flex-shrink: 0;
+  border-top: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+.dark #wiki-review-panel { background: #1a2235; border-color: #334155; }
+
+#wiki-review-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+  user-select: none;
+}
+.dark #wiki-review-header { color: #94a3b8; }
+#wiki-review-header:hover { background: #e2e8f0; }
+.dark #wiki-review-header:hover { background: #2d3f55; }
+
+#wiki-review-badge {
+  background: #f59e0b;
+  color: #fff;
+  border-radius: 10px;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  min-width: 18px;
+  text-align: center;
+}
+
+#wiki-review-body {
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 0 10px 8px;
+}
+
+.review-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  background: #fff;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.dark .review-card { background: #0f172a; border-color: #334155; }
+
+.review-card-title {
+  font-weight: 600;
+  color: #1e293b;
+  margin-bottom: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dark .review-card-title { color: #e2e8f0; }
+.review-card-title a { color: inherit; text-decoration: none; }
+.review-card-title a:hover { text-decoration: underline; color: #6366f1; }
+
+.review-card-meta {
+  font-size: 11px;
+  color: #94a3b8;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.review-card-score {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 18px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0 4px;
+}
+.review-card-score.high { background: #dcfce7; color: #166534; }
+.review-card-score.mid  { background: #fef3c7; color: #92400e; }
+.review-card-score.low  { background: #fee2e2; color: #991b1b; }
+.dark .review-card-score.high { background: #14532d; color: #86efac; }
+.dark .review-card-score.mid  { background: #451a03; color: #fcd34d; }
+.dark .review-card-score.low  { background: #450a0a; color: #fca5a5; }
+
+.review-card-reason {
+  font-size: 11px;
+  color: #64748b;
+  margin-bottom: 5px;
+  line-height: 1.4;
+}
+.dark .review-card-reason { color: #7f90a6; }
+
+.review-card-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.review-btn-accept, .review-btn-reject, .review-btn-skip, .review-btn-filter {
+  flex: 1;
+  padding: 3px 0;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  text-align: center;
+  transition: all 0.15s;
+}
+.review-btn-accept { background: #dcfce7; color: #166534; }
+.review-btn-accept:hover { background: #bbf7d0; }
+.dark .review-btn-accept { background: #14532d; color: #86efac; }
+.dark .review-btn-accept:hover { background: #166534; }
+
+.review-btn-skip { background: #fef3c7; color: #92400e; }
+.review-btn-skip:hover { background: #fde68a; }
+.dark .review-btn-skip { background: #78350f; color: #fcd34d; }
+.dark .review-btn-skip:hover { background: #92400e; }
+
+.review-btn-reject { background: #fee2e2; color: #991b1b; }
+.review-btn-reject:hover { background: #fecaca; }
+.dark .review-btn-reject { background: #450a0a; color: #fca5a5; }
+.dark .review-btn-reject:hover { background: #991b1b; }
+
+.review-btn-filter { background: #f3e8ff; color: #6b21a8; }
+.review-btn-filter:hover { background: #e9d5ff; }
+.dark .review-btn-filter { background: #3b0764; color: #c4b5fd; }
+.dark .review-btn-filter:hover { background: #581c87; }
+
+.review-empty {
+  text-align: center;
+  padding: 20px 8px;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+/* Review card enhancements */
+.review-card-authors {
+  font-size: 11px;
+  color: #64748b;
+  margin-bottom: 4px;
+}
+.dark .review-card-authors { color: #94a3b8; }
+
+.review-arxiv-link {
+  display: inline-block;
+  margin: 4px 0;
+  padding: 2px 8px;
+  background: #eef2ff;
+  color: #4f46e5;
+  border-radius: 4px;
+  font-size: 11px;
+  text-decoration: none;
+}
+.review-arxiv-link:hover { background: #c7d2fe; }
+.dark .review-arxiv-link { background: #312e6e; color: #a5b4fc; }
+.dark .review-arxiv-link:hover { background: #4338ca; }
+
+.review-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0;
+}
+.tag-chip {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 500;
+  background: #f1f5f9;
+  color: #64748b;
+  border: 1px solid #e2e8f0;
+}
+.dark .tag-chip { background: #1e293b; color: #94a3b8; border-color: #334155; }
+.tag-conf { background: #eef2ff; color: #4f46e5; border-color: #c7d2fe; }
+.dark .tag-conf { background: #312e6e; color: #a5b4fc; border-color: #4338ca; }
+.tag-survey { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+.dark .tag-survey { background: #451a03; color: #fcd34d; border-color: #78350f; }
+.tag-bench { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+.dark .tag-bench { background: #14532d; color: #86efac; border-color: #166534; }
+
+.review-card-abstract {
+  margin: 6px 0;
+}
+.review-abstract-text {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #475569;
+}
+.dark .review-abstract-text { color: #94a3b8; }
+
+.review-expand-btn {
+  background: none;
+  border: none;
+  color: #6366f1;
+  font-size: 11px;
+  cursor: pointer;
+  padding: 2px 0;
+  text-decoration: underline;
+}
+.review-expand-btn:hover { color: #4f46e5; }
+
+#wiki-review-refresh-btn {
+  display: block;
+  width: calc(100% - 20px);
+  margin: 0 10px 8px;
+  padding: 5px 0;
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s;
+}
+#wiki-review-refresh-btn:hover { background: #e2e8f0; }
+.dark #wiki-review-refresh-btn { background: #1e293b; color: #94a3b8; border-color: #475569; }
+.dark #wiki-review-refresh-btn:hover { background: #2d3f55; }
+
+#wiki-review-reject-reason {
+  width: calc(100% - 20px);
+  margin: 4px 10px;
+  padding: 5px 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 5px;
+  font-size: 11px;
+  outline: none;
+  box-sizing: border-box;
+  display: none;
+  background: #fff;
+  color: #475569;
+}
+.dark #wiki-review-reject-reason { background: #1e293b; border-color: #475569; color: #94a3b8; }
+#wiki-review-reject-reason:focus { border-color: #f59e0b; }
+
+/* ── 新建按钮 ── */
+#wiki-new-btn-wrap {
+  flex-shrink: 0;
+  padding: 8px 12px;
+  border-top: 1px solid #e2e8f0;
+}
+.dark #wiki-new-btn-wrap { border-color: #334155; }
+#wiki-new-btn {
+  display: block;
+  width: 100%;
+  padding: 8px 0;
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+#wiki-new-btn:hover { background: #e2e8f0; border-color: #6366f1; color: #6366f1; }
+.dark #wiki-new-btn { background: #1e293b; color: #94a3b8; border-color: #475569; }
+.dark #wiki-new-btn:hover { background: #2d3f55; }
+
+/* ── 论文视图增强 ── */
+.wiki-article-header { display: flex; flex-direction: column; gap: 6px; }
+.wiki-article-header > span:first-of-type { font-size: 18px; font-weight: 700; color: #1e293b; }
+.dark .wiki-article-header > span:first-of-type { color: #e2e8f0; }
+
+.wiki-title-zh {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  color: #64748b;
+  margin-top: 2px;
+}
+.dark .wiki-title-zh { color: #94a3b8; }
+
+.wiki-article-meta {
+  font-size: 12px;
+  color: #94a3b8;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.dark .wiki-article-meta { color: #7f90a6; }
+
+.wiki-venue-tag {
+  display: inline-block;
+  background: #eef2ff;
+  color: #4f46e5;
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 500;
+}
+.dark .wiki-venue-tag { background: #312e6e; color: #a5b4fc; }
+
+.wiki-score-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px; height: 22px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.wiki-score-badge.high { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+.wiki-score-badge.mid  { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+.wiki-score-badge.low  { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+.dark .wiki-score-badge.high { background: #14532d; color: #86efac; border-color: #166534; }
+.dark .wiki-score-badge.mid  { background: #451a03; color: #fcd34d; border-color: #78350f; }
+.dark .wiki-score-badge.low  { background: #450a0a; color: #fca5a5; border-color: #991b1b; }
+
+.wiki-abstract-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #475569;
+  margin-top: 4px;
+}
+.dark .wiki-abstract-card { background: #1a2235; border-color: #334155; color: #94a3b8; }
+.wiki-abstract-label {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #6366f1;
+  margin-right: 8px;
+  background: #eef2ff;
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+.dark .wiki-abstract-label { background: #312e6e; color: #a5b4fc; }
+
+/* ── Draft 角标 ── */
+.wiki-draft-badge {
+  display: inline-block;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+  border-radius: 4px;
+  padding: 0px 6px;
+  font-size: 10px;
+  font-weight: 600;
+  vertical-align: middle;
+  margin-left: 6px;
+}
+.dark .wiki-draft-badge { background: #451a03; color: #fcd34d; border-color: #78350f; }
+
+/* ── 新建模态框 ── */
+#wiki-create-modal {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.4);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 100;
+}
+#wiki-create-box {
+  background: #fff;
+  border-radius: 12px;
+  padding: 24px 28px;
+  width: 420px;
+  max-height: 85vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+}
+.dark #wiki-create-box { background: #1e293b; }
+#wiki-create-box h3 { font-size: 16px; font-weight: 700; color: #1e293b; margin: 0 0 20px; }
+.dark #wiki-create-box h3 { color: #e2e8f0; }
+.wiki-create-field { margin-bottom: 14px; }
+.wiki-create-field label { display: block; font-size: 12px; font-weight: 600; color: #64748b; margin-bottom: 5px; }
+.dark .wiki-create-field label { color: #94a3b8; }
+.wiki-create-field select, .wiki-create-field input {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  font-size: 13px;
+  outline: none;
+  box-sizing: border-box;
+  background: #fff;
+}
+.dark .wiki-create-field select, .dark .wiki-create-field input { background: #0f172a; border-color: #475569; color: #e2e8f0; }
+.wiki-create-field select:focus, .wiki-create-field input:focus { border-color: #6366f1; }
+
+#wiki-template-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wiki-template-card {
+  border: 2px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 10px 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.dark .wiki-template-card { border-color: #334155; }
+.wiki-template-card:hover { border-color: #6366f1; background: #f8fafc; }
+.dark .wiki-template-card:hover { background: #1a2235; }
+.wiki-template-card.selected { border-color: #6366f1; background: #eef2ff; }
+.dark .wiki-template-card.selected { background: #312e6e; }
+.wiki-template-label { font-size: 13px; font-weight: 600; color: #1e293b; }
+.dark .wiki-template-label { color: #e2e8f0; }
+.wiki-template-desc { font-size: 11px; color: #94a3b8; margin-top: 3px; line-height: 1.4; }
+.wiki-create-actions { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
+#wiki-create-submit {
+  padding: 8px 20px;
+  background: #6366f1;
+  color: #fff;
+  border: none;
+  border-radius: 7px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#wiki-create-submit:hover { background: #4f46e5; }
+#wiki-create-cancel { font-size: 13px; color: #94a3b8; cursor: pointer; }
+#wiki-create-cancel:hover { color: #6366f1; }
+
+/* ── 全屏评审模式 ── */
+.review-fullscreen {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  z-index: 9999 !important;
+  background: #fff !important;
+  padding: 20px 40px !important;
+  overflow-y: auto !important;
+}
+.dark .review-fullscreen { background: #0f172a !important; }
+
+.review-fullscreen #wiki-review-body {
+  display: block !important;
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.review-fullscreen .review-card {
+  max-width: 100%;
+  font-size: 15px;
+}
+
+.review-fullscreen .review-card-title { font-size: 18px; }
+.review-fullscreen .review-card-authors { font-size: 13px; }
+.review-fullscreen .review-card-abstract { font-size: 14px; line-height: 1.7; }
+
+.review-fullscreen #wiki-review-header {
+  max-width: 960px;
+  margin: 0 auto 16px auto;
+}
+
+/* 快捷键提示 */
+.review-shortcuts-hint {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  font-size: 12px;
+  color: #94a3b8;
+}
+.review-shortcuts-hint span {
+  background: #f1f5f9;
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid #e2e8f0;
+}
+.review-shortcuts-hint kbd {
+  background: #6366f1;
+  color: #fff;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  margin-right: 2px;
+}
+.dark .review-shortcuts-hint span {
+  background: #1e293b;
+  border-color: #334155;
+}
+
+/* 全屏按钮 */
+.review-fullscreen-btn {
+  background: none;
+  border: 1px solid #e2e8f0;
+  color: #64748b;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.review-fullscreen-btn:hover { background: #f1f5f9; color: #334155; }
+.dark .review-fullscreen-btn { border-color: #334155; color: #94a3b8; }
+.dark .review-fullscreen-btn:hover { background: #1e293b; color: #e2e8f0; }
+
 /* ── 响应式 ── */
 @media (max-width: 768px) {
   #wiki-sidebar { width: 220px; }
   #wiki-view-body { padding: 16px; }
+  #wiki-create-box { width: 320px; }
+  #wiki-template-grid { grid-template-columns: 1fr; }
 }

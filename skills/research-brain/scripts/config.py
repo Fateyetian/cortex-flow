@@ -76,6 +76,66 @@ TRENDING_CONFIG = {
     "max_results": 50,
 }
 
+# 模板目录
+TEMPLATES_DIR = Path(__file__).parent.parent / "templates"
+
+# 内容类型注册表（模板 → raw子目录 → 文件命名规则）
+CONTENT_TYPES = {
+    "paper": {
+        "label": "精读论文",
+        "raw_subdir": "papers",
+        "template": "deep_read",
+        "filename_pattern": "YYYY-MM-DD--Venue--Title",
+        "frontmatter_fields": ["id", "title", "authors", "arxiv_id", "url", "published",
+                               "domain", "source", "tags", "quality_score", "ingested_at"],
+    },
+    "paper_skim": {
+        "label": "略读论文",
+        "raw_subdir": "papers",
+        "template": "skim",
+        "filename_pattern": "YYYY-MM-DD--Venue--Title",
+        "frontmatter_fields": ["id", "title", "authors", "arxiv_id", "url", "published",
+                               "domain", "source", "tags", "quality_score", "ingested_at"],
+    },
+    "article": {
+        "label": "文章分析",
+        "raw_subdir": "articles",
+        "template": "article_analysis",
+        "filename_pattern": "YYYY-MM-DD--Title",
+        "frontmatter_fields": ["id", "title", "url", "published", "domain", "source", "tags", "ingested_at"],
+    },
+    "note": {
+        "label": "学习笔记",
+        "raw_subdir": "notes",
+        "template": "learning_notes",
+        "filename_pattern": "YYYY-MM-DD--Title",
+        "frontmatter_fields": ["id", "title", "created", "domain", "tags", "status"],
+    },
+    "experiment": {
+        "label": "实验报告",
+        "raw_subdir": "notes",
+        "template": "experiment_report",
+        "filename_pattern": "YYYY-MM-DD--Title",
+        "frontmatter_fields": ["id", "title", "created", "domain", "tags", "status"],
+    },
+    "knowledge_card": {
+        "label": "知识卡片",
+        "raw_subdir": "notes",
+        "template": "knowledge_card",
+        "filename_pattern": "YYYY-MM-DD--Title",
+        "frontmatter_fields": ["id", "title", "domain", "tags"],
+    },
+    "draft": {
+        "label": "空白草稿",
+        "raw_subdir": "notes",
+        "template": None,
+        "filename_pattern": "YYYY-MM-DD--Title",
+        "frontmatter_fields": ["id", "title", "created", "domain", "tags", "status"],
+    },
+}
+
+DEEP_READ_SCORE_THRESHOLD = 8.0
+
 # HuggingFace 热榜配置
 HF_CONFIG = {
     "min_upvotes": 20,

@@ -89,7 +89,10 @@ def _quick_idea_hint(meta: dict) -> str:
     domain = meta.get("domain")
     if not domain:
         return ""
-    papers_dir = Path(f"/root/cow/knowledge/{domain}/papers")
+    papers_dir = Path(f"/root/cow/knowledge/{domain}/raw/papers")
+    if not papers_dir.exists():
+        # 兼容旧路径
+        papers_dir = Path(f"/root/cow/knowledge/{domain}/papers")
     if not papers_dir.exists():
         return ""
     existing = list(papers_dir.glob("**/*.md"))

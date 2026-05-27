@@ -74,7 +74,7 @@ def fetch_conference_papers(conference: str, year: int, max_results: int = 200) 
     return papers
 
 
-def run(conference: str, year: int) -> dict:
+def run(conference: str, year: int, stage: str = "ingest") -> dict:
     source_tag = f"conference:{conference}:{year}"
     papers = fetch_conference_papers(conference, year)
     results = {
@@ -111,35 +111,60 @@ def run(conference: str, year: int) -> dict:
             authors = ", ".join(
                 a.get("name", "") for a in (p.get("authors") or [])[:5]
             )
-            meta = {
-                "id": content_hash[:16],
-                "type": "paper",
-                "domain": best_domain,
-                "title": title,
-                "authors": authors,
-                "arxiv_id": arxiv_id,
-                "url": url or f"https://www.semanticscholar.org/paper/{p.get('paperId', '')}",
-                "published": str(year),
-                "abstract": best_result.get("contribution", "") or abstract[:200],
-                "contribution": best_result.get("contribution", ""),
-                "tags": best_result.get("tags", []) + [conference.upper(), str(year)],
-                "quality_score": best_score,
-            }
-            path = wiki_writer.write_paper(meta, abstract, source_tag)
-            deduplicator.record(
-                fragment_id=meta["id"],
-                content_hash=content_hash,
-                ftype="paper",
-                domain=best_domain,
-                title=title,
-                url=meta["url"],
-                source=source_tag,
-                created_at=datetime.now().isoformat(),
-            )
-            results["new"].append({
-                "title": title, "domain": best_domain,
-                "score": best_score, "path": str(path),
-            })
+
+            if stage == "review":
+                import review_queue as rq
+                item = {
+                    "title": title,
+                    "abstract": abstract,
+                    "score": best_score,
+                    "domain": best_domain,
+                    "source": source_tag,
+                    "url": url or f"https://www.semanticscholar.org/paper/{p.get('paperId', '')}",
+                    "arxiv_id": arxiv_id,
+                    "authors": authors,
+                    "published": str(year),
+                    "tags": best_result.get("tags", []) + [conference.upper(), str(year)],
+                    "reason": best_result.get("reason", ""),
+                }
+                rq.add(item)
+                results["new"].append({
+                    "title": title, "domain": best_domain,
+                    "score": best_score, "queued": True,
+                })
+            else:
+                meta = {
+                    "id": content_hash[:16],
+                    "type": "paper",
+                    "domain": best_domain,
+                    "title": title,
+                    "title_zh": best_result.get("title_zh", ""),
+                    "authors": authors,
+                    "arxiv_id": arxiv_id,
+                    "url": url or f"https://www.semanticscholar.org/paper/{p.get('paperId', '')}",
+                    "published": str(year),
+                    "abstract": best_result.get("contribution", "") or abstract[:200],
+                    "contribution": best_result.get("contribution", ""),
+                    "tags": best_result.get("tags", []) + [conference.upper(), str(year)],
+                    "quality_score": best_score,
+                    "analysis_a": best_result.get("analysis_a", {}),
+                    "analysis_b": best_result.get("analysis_b"),
+                }
+                path = wiki_writer.write_paper(meta, abstract, source_tag)
+                deduplicator.record(
+                    fragment_id=meta["id"],
+                    content_hash=content_hash,
+                    ftype="paper",
+                    domain=best_domain,
+                    title=title,
+                    url=meta["url"],
+                    source=source_tag,
+                    created_at=datetime.now().isoformat(),
+                )
+                results["new"].append({
+                    "title": title, "domain": best_domain,
+                    "score": best_score, "path": str(path),
+                })
         else:
             results["filtered"] += 1
 
@@ -152,6 +177,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--conference", required=True, help="icml|neurips|iclr|aaai|acl|cvpr")
     parser.add_argument("--year", type=int, required=True)
+    parser.add_argument("--stage", choices=["ingest", "review"], default="ingest",
+                        help="ingest=直接入库, review=写入审查队列")
     args = parser.parse_args()
-    r = run(args.conference, args.year)
+    r = run(args.conference, args.year, stage=args.stage)
     print(json.dumps(r, ensure_ascii=False, indent=2))

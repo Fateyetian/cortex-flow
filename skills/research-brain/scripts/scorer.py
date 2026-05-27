@@ -32,6 +32,7 @@ def score_paper(title: str, abstract: str, domain: str) -> dict:
 
 {{
   "score": 0.0,
+  "title_zh": "论文中文译名（准确翻译，≤40字）",
   "contribution": "核心贡献一句话（中文，≤30字）",
   "tags": ["标签1", "标签2", "标签3"],
   "reason": "评分理由（≤30字）",
@@ -58,7 +59,7 @@ def score_paper(title: str, abstract: str, domain: str) -> dict:
         raw = json.loads(resp.choices[0].message.content)
     except Exception:
         return {
-            "score": 5.0, "contribution": "", "tags": [], "reason": "",
+            "score": 5.0, "title_zh": "", "contribution": "", "tags": [], "reason": "",
             "analysis_a": {}, "analysis_b": None, "qualified": False,
         }
 
@@ -76,6 +77,7 @@ def score_paper(title: str, abstract: str, domain: str) -> dict:
 
     return {
         "score":       score,
+        "title_zh":    raw.get("title_zh", ""),
         "contribution": raw.get("contribution", ""),
         "tags":        raw.get("tags", []),
         "reason":      raw.get("reason", ""),
@@ -118,3 +120,31 @@ def _deep_analysis(title: str, abstract: str, domain_desc: str) -> dict:
         }
     except Exception:
         return None
+
+
+def template_context(meta: dict, score_result: dict | None = None) -> dict:
+    """将 scorer 输出 + meta 映射为模板占位符变量表"""
+    sr = score_result or {}
+    a = sr.get("analysis_a") or {}
+    b = sr.get("analysis_b") or {}
+    return {
+        "TITLE":            meta.get("title", ""),
+        "TITLE_ZH":         meta.get("title_zh", sr.get("title_zh", "")),
+        "AUTHORS":          meta.get("authors", ""),
+        "DATE":             meta.get("published", meta.get("ingested_at", "")),
+        "VENUE":            meta.get("source", meta.get("venue", "")),
+        "ARXIV_ID":         meta.get("arxiv_id", ""),
+        "URL":              meta.get("url", ""),
+        "CONTRIBUTION":     sr.get("contribution", ""),
+        "PROBLEM":          a.get("problem", ""),
+        "METHOD":           a.get("method", ""),
+        "RESULT":           a.get("result", ""),
+        "RELEVANCE":        a.get("relevance", ""),
+        "METHOD_DETAIL":    b.get("method_detail", "") if b else "",
+        "KEY_EXPERIMENTS":  b.get("key_experiments", "") if b else "",
+        "LIMITATIONS":      b.get("limitations", "") if b else "",
+        "INSIGHT":          b.get("insight", "") if b else "",
+        "RELATED_CONCEPTS": "、".join(b.get("related_concepts", [])) if b else "",
+        "TAGS":             ", ".join(sr.get("tags", []) + meta.get("tags", [])),
+        "SCORE":            str(sr.get("score", meta.get("quality_score", 5.0))),
+    }

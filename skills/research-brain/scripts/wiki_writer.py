@@ -1,7 +1,8 @@
 """
-写入 /root/cow/knowledge/<domain>/papers/<YYYY>/<Venue>/<YYYY-MM-DD--Venue--Title>.md
-支持方案A（快速卡片）和方案B（深度分析，score>=8）
+写入 /root/cow/knowledge/<domain>/raw/papers/<YYYY>/<Venue>/<YYYY-MM-DD--Venue--Title>.md
+支持方案A（快速卡片）和方案B（深度分析，score>=8）+ 模板驱动
 Zotero 风格：按年份/来源分层目录，标准化命名
+支持 write_generic() 处理非论文内容类型
 """
 import re
 from datetime import datetime
@@ -76,7 +77,7 @@ def write_paper(meta: dict, content: str, source: str) -> Path:
     year = published[:4] if published and len(published) >= 4 else today[:4]
     venue = venue_label(source)
 
-    out_dir = KNOWLEDGE_BASE / domain / "papers" / year / venue
+    out_dir = KNOWLEDGE_BASE / domain / "raw" / "papers" / year / venue
     out_dir.mkdir(parents=True, exist_ok=True)
 
     fname = new_filename(meta, source)
@@ -89,26 +90,33 @@ def write_paper(meta: dict, content: str, source: str) -> Path:
 
     url = meta.get("url", "")
     arxiv_id = meta.get("arxiv_id", "")
-    tags_yaml = str(meta.get("tags", []))
-    title_escaped = meta.get("title", "").replace('"', '\\"')
+    title_en = meta.get("title", "").replace('"', '\\"')
+    title_zh = meta.get("title_zh", "").replace('"', '\\"')
+
+    tags = meta.get("tags", [])
+    tags_yaml = "[" + ", ".join(tags) + "]" if tags else "[]"
 
     meta["ingested_at"] = meta.get("ingested_at", today)
+    score = meta.get("quality_score", 5.0)
 
     frontmatter = f"""---
 id: "{meta.get('id', '')}"
-title: "{title_escaped}"
+title: "{title_en}"
+title_zh: "{title_zh}"
 authors: "{meta.get('authors', '')}"
-arxiv_id: "{arxiv_id}"
-url: "{url}"
 published: "{meta.get('published', '')}"
 domain: "{domain}"
 source: "{source}"
+arxiv_id: "{arxiv_id}"
+url: "{url}"
+quality_score: {score}
 tags: {tags_yaml}
-quality_score: {meta.get('quality_score', 5.0)}
 ingested_at: "{meta['ingested_at']}"
+relations: {{}}
 ---"""
 
-    body = _build_body(meta, content, url)
+    tmpl_name = ("deep_read" if score >= 8.0 else "skim") if meta.get("analysis_a") else None
+    body = _build_body(meta, content, url, tmpl_name)
     out_path.write_text(frontmatter + "\n" + body, encoding="utf-8")
     _update_index(domain, meta.get("title", ""), out_path,
                   meta.get("contribution", "")[:60])
@@ -116,16 +124,52 @@ ingested_at: "{meta['ingested_at']}"
     return out_path
 
 
-def _build_body(meta: dict, content: str, url: str) -> str:
+def _build_body(meta: dict, content: str, url: str, template_name: str = None) -> str:
     title = meta.get("title", "")
     contribution = meta.get("contribution", "")
     a = meta.get("analysis_a") or {}
     b = meta.get("analysis_b")
+
+    if template_name and a:
+        try:
+            from template_service import load_template, populate_template
+            tmpl = load_template(template_name)
+            if tmpl:
+                vars_map = {
+                    "TITLE": title,
+                    "TITLE_ZH": meta.get("title_zh", ""),
+                    "AUTHORS": meta.get("authors", ""),
+                    "DATE": meta.get("published", ""),
+                    "VENUE": meta.get("source", ""),
+                    "ARXIV_ID": meta.get("arxiv_id", ""),
+                    "URL": url or "",
+                    "CONTRIBUTION": contribution,
+                    "PROBLEM": a.get("problem", ""),
+                    "METHOD": a.get("method", ""),
+                    "RESULT": a.get("result", ""),
+                    "RELEVANCE": a.get("relevance", ""),
+                    "TAGS": ", ".join(meta.get("tags", [])),
+                    "SCORE": str(meta.get("quality_score", 5.0)),
+                }
+                if b:
+                    vars_map.update({
+                        "METHOD_DETAIL": b.get("method_detail", ""),
+                        "KEY_EXPERIMENTS": b.get("key_experiments", ""),
+                        "LIMITATIONS": b.get("limitations", ""),
+                        "INSIGHT": b.get("insight", ""),
+                        "RELATED_CONCEPTS": "、".join(b.get("related_concepts", [])),
+                    })
+                return populate_template(tmpl, vars_map)
+        except Exception:
+            pass
+
     source_line = url or "手动投递"
+    title_zh = meta.get("title_zh", "")
+    title_zh_line = f"\n*{title_zh}*\n" if title_zh else ""
 
     card_a = f"""
 # {title}
-
+{title_zh_line}
 > **来源**: {source_line}
 > **核心贡献**: {contribution}
 
@@ -202,6 +246,64 @@ def _update_index(domain: str, title: str, path: Path, summary: str):
     else:
         text += f"\n{header}\n{line}\n"
     index_path.write_text(text, encoding="utf-8")
+
+
+def write_generic(meta: dict, content: str, content_type: str, source: str = "manual") -> Path:
+    """写入非论文内容：article, note, experiment, knowledge_card, draft"""
+    from config import CONTENT_TYPES
+    from template_service import load_template, populate_template, get_filename
+
+    cfg = CONTENT_TYPES.get(content_type, CONTENT_TYPES["draft"])
+    domain = meta.get("domain") or "agentic_rl"
+    today = datetime.now().strftime("%Y-%m-%d")
+
+    out_dir = KNOWLEDGE_BASE / domain / "raw" / cfg["raw_subdir"]
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    fname = get_filename(content_type, meta, source)
+    out_path = out_dir / fname
+    if out_path.exists():
+        fid = meta.get("id", "")[:4]
+        fname = fname.replace(".md", f"-{fid}.md")
+        out_path = out_dir / fname
+
+    title_escaped = meta.get("title", "").replace('"', '\\"')
+    tags_yaml = str(meta.get("tags", []))
+    frontmatter = f"""---
+id: "{meta.get('id', '')}"
+title: "{title_escaped}"
+url: "{meta.get('url', '')}"
+published: "{meta.get('published', '')}"
+domain: "{domain}"
+source: "{source}"
+type: "{content_type}"
+tags: {tags_yaml}
+created: "{today}"
+status: "{meta.get('status', 'draft')}"
+---"""
+
+    tmpl_name = cfg.get("template")
+    if tmpl_name:
+        try:
+            tmpl = load_template(tmpl_name)
+            if tmpl:
+                body = populate_template(tmpl, {
+                    "TITLE": meta.get("title", ""),
+                    "DATE": today,
+                    "URL": meta.get("url", ""),
+                    "TAGS": ", ".join(meta.get("tags", [])),
+                    "CONTRIBUTION": meta.get("contribution", ""),
+                })
+            else:
+                body = f"# {meta.get('title', '')}\n\n{content}"
+        except Exception:
+            body = f"# {meta.get('title', '')}\n\n{content}"
+    else:
+        body = content or f"# {meta.get('title', '')}\n\n"
+
+    out_path.write_text(frontmatter + "\n" + body, encoding="utf-8")
+    _append_log(meta.get("title", ""), today)
+    return out_path
 
 
 def _append_log(title: str, today: str):

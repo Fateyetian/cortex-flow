@@ -29,7 +29,8 @@ SYSTEM_PROMPT = f"""你是科研内容分类助手。分析输入内容，返回
 {{
   "type": "paper|link|text|xhs|mp",
   "domain": "agentic_rl|world_model|strategy_game|other",
-  "title": "简短标题（30字以内）",
+  "title": "英文原标题（若有）",
+  "title_zh": "中文译名（准确翻译，≤40字）",
   "authors": "作者列表（若能识别）",
   "arxiv_id": "arxiv ID（若有，如2405.12345）",
   "published": "发布日期（若有，YYYY-MM-DD）",
@@ -81,6 +82,7 @@ def classify(content: str, url: Optional[str] = None) -> dict:
         "type": raw.get("type", "text"),
         "domain": domain,
         "title": raw.get("title", content[:40]) or content[:40],
+        "title_zh": raw.get("title_zh", ""),
         "authors": raw.get("authors", ""),
         "arxiv_id": raw.get("arxiv_id", ""),
         "published": raw.get("published", ""),

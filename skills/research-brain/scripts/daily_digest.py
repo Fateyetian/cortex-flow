@@ -28,10 +28,13 @@ def collect_recent_papers(hours: int = 24) -> dict:
     by_domain = {d: [] for d in RESEARCH_DOMAINS}
 
     for domain in RESEARCH_DOMAINS:
-        papers_dir = KNOWLEDGE_BASE / domain / "papers"
+        papers_dir = KNOWLEDGE_BASE / domain / "raw" / "papers"
+        if not papers_dir.exists():
+            # 兼容旧路径
+            papers_dir = KNOWLEDGE_BASE / domain / "papers"
         if not papers_dir.exists():
             continue
-        for f in sorted(papers_dir.glob("*.md"), key=lambda x: x.stat().st_mtime, reverse=True):
+        for f in sorted(papers_dir.glob("**/*.md"), key=lambda x: x.stat().st_mtime, reverse=True):
             if datetime.fromtimestamp(f.stat().st_mtime) < cutoff:
                 continue
             text = f.read_text(encoding="utf-8")

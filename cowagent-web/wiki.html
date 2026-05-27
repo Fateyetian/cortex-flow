@@ -41,6 +41,12 @@
     <a href="/chat" class="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
       <i class="fas fa-comments"></i> 对话
     </a>
+    <button id="topbar-review-btn" onclick="toggleReviewPanel()"
+      class="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+      <i class="fas fa-clipboard-check text-amber-500"></i>
+      <span>待审</span>
+      <span id="topbar-review-count" class="hidden bg-amber-500 text-white text-xs rounded-full px-1.5 py-0.5 font-bold">0</span>
+    </button>
     <button id="topbar-auth-btn" onclick="handleAuthBtn()"
       class="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
       <i class="fas fa-user"></i> <span id="topbar-auth-label">登录</span>
@@ -70,6 +76,12 @@
         </div>
         <div id="wiki-inbox-body" class="hidden">
           <div id="wiki-inbox-list"></div>
+          <div id="wiki-inbox-actions">
+            <input type="file" id="wiki-inbox-file-input" multiple onchange="handleInboxUpload(this.files)" style="display:none">
+            <button id="wiki-inbox-upload-btn" onclick="document.getElementById('wiki-inbox-file-input').click()">
+              <i class="fas fa-upload mr-1"></i> 上传文件
+            </button>
+          </div>
           <div id="wiki-progress-wrap" class="hidden">
             <div class="wiki-progress-bar-bg"><div id="wiki-progress-fill" class="wiki-progress-bar-fill" style="width:0%"></div></div>
             <div id="wiki-progress-text" class="text-xs text-slate-400 mt-1"></div>
@@ -79,6 +91,43 @@
             <i class="fas fa-play mr-1"></i> 处理全部
           </button>
         </div>
+      </div>
+
+      <!-- Review Queue 面板 -->
+      <div id="wiki-review-panel" class="hidden">
+        <div id="wiki-review-header">
+          <span class="review-header-left" onclick="toggleReviewPanel()">
+            <i class="fas fa-clipboard-check text-amber-500"></i>
+            <span>待审队列</span>
+            <span id="wiki-review-badge">0</span>
+          </span>
+          <span id="wiki-review-stats" class="review-stats"></span>
+          <button id="wiki-review-fullscreen-btn" onclick="event.stopPropagation();toggleReviewFullscreen()"
+            title="全屏评审模式 (Esc 退出)" class="review-fullscreen-btn">
+            <i class="fas fa-expand"></i>
+          </button>
+          <i id="wiki-review-arrow" class="fas fa-chevron-right wiki-group-arrow" onclick="toggleReviewPanel()"></i>
+        </div>
+        <div id="wiki-review-body" class="hidden">
+          <div id="wiki-review-shortcuts-hint" class="review-shortcuts-hint">
+            <span title="Accept"><kbd>A</kbd> 入库</span>
+            <span title="Skip"><kbd>S</kbd> 跳过</span>
+            <span title="Reject"><kbd>R</kbd> 拒绝</span>
+            <span title="Filter"><kbd>F</kbd> 不相关</span>
+            <span title="Next"><kbd>→</kbd> 下一个</span>
+          </div>
+          <div id="wiki-review-list"></div>
+          <button id="wiki-review-refresh-btn" onclick="loadReviewQueue()">
+            <i class="fas fa-sync-alt mr-1"></i> 刷新
+          </button>
+        </div>
+      </div>
+
+      <!-- 新建按钮 -->
+      <div id="wiki-new-btn-wrap">
+        <button id="wiki-new-btn" onclick="showCreateModal()">
+          <i class="fas fa-plus mr-1.5"></i> 新建
+        </button>
       </div>
     </div>
 
@@ -135,6 +184,33 @@
   </div>
 </div>
 
+<!-- 新建模态框 -->
+<div id="wiki-create-modal" style="display:none">
+  <div id="wiki-create-box">
+    <h3><i class="fas fa-file-circle-plus mr-2 text-indigo-500"></i>新建知识页</h3>
+    <div class="wiki-create-field">
+      <label>研究域</label>
+      <select id="wiki-create-domain">
+        <option value="agentic_rl">Agentic RL 算法</option>
+        <option value="world_model">世界模型（AGI）</option>
+        <option value="strategy_game">策略游戏 Benchmark</option>
+      </select>
+    </div>
+    <div class="wiki-create-field">
+      <label>模板类型</label>
+      <div id="wiki-template-grid"></div>
+    </div>
+    <div class="wiki-create-field">
+      <label>标题</label>
+      <input id="wiki-create-title" type="text" placeholder="输入标题..." onkeydown="if(event.key==='Enter')doCreate()">
+    </div>
+    <div class="wiki-create-actions">
+      <button id="wiki-create-submit" onclick="doCreate()"><i class="fas fa-check mr-1"></i> 创建</button>
+      <span id="wiki-create-cancel" onclick="closeCreateModal()">取消</span>
+    </div>
+  </div>
+</div>
+
 <script>
 // ── 全局状态 ──
 const md = window.markdownit({ html: false, linkify: true, typographer: false,
@@ -153,6 +229,8 @@ let currentContent = '';
 let treeData = null;
 let inboxData = [];
 let inboxOpen = false;
+let reviewData = [];
+let reviewOpen = false;
 
 // ── 初始化 ──
 async function init() {
@@ -160,6 +238,7 @@ async function init() {
   await checkAuth();
   await loadTree();
   await loadInbox();
+  await loadReviewQueue();
   const urlPath = new URLSearchParams(location.search).get('path');
   if (urlPath) openFile(urlPath);
 }
@@ -253,14 +332,13 @@ const DOMAIN_LABELS = {
   'world_model': '世界模型（AGI）',
   'strategy_game': '策略游戏 Benchmark',
 };
-const SUBDIR_LABELS = { 'papers': '论文', 'concepts': '概念', 'ideas': 'Ideas' };
+const SUBDIR_LABELS = { 'raw': '原始资料', 'papers': '论文', 'articles': '文章', 'assets': '附件', 'notes': '笔记', 'transcripts': '转录', 'concepts': '概念', 'ideas': 'Ideas' };
 
 function renderTree(data, filter) {
   const wrap = document.getElementById('wiki-tree-wrap');
   wrap.innerHTML = '';
   const q = filter.toLowerCase();
 
-  // root files first (index.md, log.md etc — skip them in wiki)
   const topGroups = data.tree || [];
 
   if (topGroups.length === 0) {
@@ -269,12 +347,11 @@ function renderTree(data, filter) {
   }
 
   for (const group of topGroups) {
-    // top-level group = domain
     const domainLabel = DOMAIN_LABELS[group.dir] || group.dir;
     const groupEl = document.createElement('div');
     groupEl.className = 'wiki-group';
 
-    // overview file shortcut
+    // Standalone files in domain root (overview, index, etc.)
     const overviewFile = (group.files || []).find(f => f.name === '_overview.md');
     const otherFiles = (group.files || []).filter(f => f.name !== '_overview.md');
 
@@ -284,11 +361,12 @@ function renderTree(data, filter) {
       <i class="fas fa-layer-group text-indigo-400 text-xs"></i>
       <span>${domainLabel}</span>`;
     if (overviewFile) {
-      headerEl.title = '点击展开/折叠，双击查看概览';
+      headerEl.title = '双击查看概览';
       headerEl.ondblclick = () => openFile(`${group.dir}/${overviewFile.name}`);
     }
     const childWrap = document.createElement('div');
     childWrap.id = `grp-${group.dir}`;
+    childWrap.className = 'wiki-group-children';
 
     headerEl.onclick = () => {
       childWrap.classList.toggle('hidden');
@@ -297,54 +375,71 @@ function renderTree(data, filter) {
     groupEl.appendChild(headerEl);
     groupEl.appendChild(childWrap);
 
-    // sub-groups (papers / concepts / ideas)
-    for (const sub of (group.children || [])) {
-      const subLabel = SUBDIR_LABELS[sub.dir] || sub.dir;
-      const matchedFiles = (sub.files || []).filter(f => !q || f.title.toLowerCase().includes(q) || f.name.toLowerCase().includes(q));
-      if (q && matchedFiles.length === 0) continue;
-
-      const subEl = document.createElement('div');
-      subEl.className = 'wiki-subgroup';
-      const subHeader = document.createElement('div');
-      subHeader.className = 'wiki-subgroup-header';
-      subHeader.innerHTML = `<i class="fas fa-chevron-right wiki-group-arrow open" id="arr-${group.dir}-${sub.dir}"></i>
-        <i class="fas fa-folder text-amber-400 text-xs"></i> ${subLabel} <span class="text-slate-400 text-xs">(${matchedFiles.length})</span>`;
-      const subFiles = document.createElement('div');
-      subFiles.id = `grp-${group.dir}-${sub.dir}`;
-
-      subHeader.onclick = () => {
-        subFiles.classList.toggle('hidden');
-        document.getElementById(`arr-${group.dir}-${sub.dir}`).classList.toggle('open');
-      };
-      subEl.appendChild(subHeader);
-
-      for (const f of matchedFiles) {
-        const fpath = `${group.dir}/${sub.dir}/${f.name}`;
-        const fEl = document.createElement('div');
-        fEl.className = 'wiki-file-item';
-        fEl.dataset.path = fpath;
-        fEl.innerHTML = `<i class="fas fa-file-lines text-slate-300 text-xs"></i> ${escHtml(f.title || f.name.replace('.md',''))}`;
-        fEl.onclick = () => openFile(fpath);
-        subFiles.appendChild(fEl);
-      }
-      subEl.appendChild(subFiles);
-      childWrap.appendChild(subEl);
-    }
-
-    // standalone files (not in subgroups, not overview)
+    // Recursively render subdirectories and files
     for (const f of otherFiles) {
       if (q && !f.title.toLowerCase().includes(q) && !f.name.toLowerCase().includes(q)) continue;
-      const fpath = `${group.dir}/${f.name}`;
-      const fEl = document.createElement('div');
-      fEl.className = 'wiki-file-item';
-      fEl.dataset.path = fpath;
-      fEl.innerHTML = `<i class="fas fa-file-lines text-slate-300 text-xs"></i> ${escHtml(f.title || f.name.replace('.md',''))}`;
-      fEl.onclick = () => openFile(fpath);
+      const fEl = createFileItem(`${group.dir}/${f.name}`, f);
       childWrap.appendChild(fEl);
+    }
+    for (const child of (group.children || [])) {
+      renderSubTree(childWrap, `${group.dir}/${child.dir}`, child, q);
     }
 
     wrap.appendChild(groupEl);
   }
+}
+
+function renderSubTree(parentEl, parentPath, node, filter) {
+  const q = filter || '';
+  const isDomainFile = node.dir === undefined;
+
+  const subLabel = SUBDIR_LABELS[node.dir] || node.dir;
+  const matchedFiles = (node.files || []).filter(f =>
+    !q || f.title.toLowerCase().includes(q) || f.name.toLowerCase().includes(q));
+
+  const subEl = document.createElement('div');
+  subEl.className = 'wiki-subgroup';
+
+  const subHeader = document.createElement('div');
+  subHeader.className = 'wiki-subgroup-header';
+  const arrowId = `arr-${parentPath.replace(/\//g, '-')}`;
+  const bodyId = `grp-${parentPath.replace(/\//g, '-')}`;
+  const countStr = matchedFiles.length > 0 ? ` <span class="text-slate-400 text-xs">(${matchedFiles.length})</span>` : '';
+  subHeader.innerHTML = `<i class="fas fa-chevron-right wiki-group-arrow open" id="${arrowId}"></i>
+    <i class="fas fa-folder text-amber-400 text-xs"></i> ${escHtml(subLabel)}${countStr}`;
+  subHeader.onclick = (e) => {
+    e.stopPropagation();
+    document.getElementById(bodyId).classList.toggle('hidden');
+    document.getElementById(arrowId).classList.toggle('open');
+  };
+
+  const subFiles = document.createElement('div');
+  subFiles.id = bodyId;
+  subFiles.className = 'wiki-subgroup-files';
+
+  for (const f of matchedFiles) {
+    const fpath = `${parentPath}/${f.name}`;
+    const fEl = createFileItem(fpath, f);
+    subFiles.appendChild(fEl);
+  }
+
+  // Recurse into children
+  for (const child of (node.children || [])) {
+    renderSubTree(subFiles, `${parentPath}/${child.dir}`, child, filter);
+  }
+
+  subEl.appendChild(subHeader);
+  subEl.appendChild(subFiles);
+  parentEl.appendChild(subEl);
+}
+
+function createFileItem(fpath, f) {
+  const fEl = document.createElement('div');
+  fEl.className = 'wiki-file-item';
+  fEl.dataset.path = fpath;
+  fEl.innerHTML = `<i class="fas fa-file-lines text-slate-300 dark:text-slate-500 text-xs"></i> ${escHtml(f.title || f.name.replace('.md',''))}`;
+  fEl.onclick = (e) => { e.stopPropagation(); openFile(fpath); };
+  return fEl;
 }
 
 function filterTree(q) { if (treeData) renderTree(treeData, q); }
@@ -368,6 +463,42 @@ async function openFile(path) {
   } catch(_) {}
 }
 
+function parseFrontmatter(content) {
+  const m = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!m) return {};
+  const fm = {};
+  for (const line of m[1].split('\n')) {
+    const kv = line.match(/^(\w+):\s*(.+)/);
+    if (!kv) continue;
+    let val = kv[2].trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'")))
+      val = val.slice(1, -1);
+    fm[kv[1]] = val;
+  }
+  return fm;
+}
+
+function extractAbstract(content) {
+  // Extract body after frontmatter
+  const body = content.replace(/^---[\s\S]*?\n---\n?/, '');
+  // Try ## 摘要 or ## Abstract
+  let m = body.match(/##\s*摘要\s*\n([\s\S]*?)(?=\n##\s|$)/);
+  if (!m) m = body.match(/##\s*Abstract\s*\n([\s\S]*?)(?=\n##\s|$)/i);
+  if (m) return m[1].trim().substring(0, 300);
+  // Fallback: first paragraph after frontmatter, skip headers
+  const lines = body.split('\n');
+  let buf = '';
+  for (const l of lines) {
+    if (l.startsWith('#') || l.startsWith('>') || l.startsWith('-') || l.trim() === '') {
+      if (buf) break;
+      continue;
+    }
+    buf += l + ' ';
+    if (buf.length > 300) break;
+  }
+  return buf.trim().substring(0, 300);
+}
+
 function showViewMode(path, content) {
   document.getElementById('wiki-empty').classList.add('hidden');
   document.getElementById('wiki-edit-mode').classList.add('hidden');
@@ -375,22 +506,70 @@ function showViewMode(path, content) {
   vm.classList.remove('hidden');
   vm.style.display = 'flex';
 
-  const title = path.split('/').pop().replace('.md', '').replace(/_/g, ' ');
-  document.getElementById('wiki-page-title').textContent = title;
+  const fm = parseFrontmatter(content);
+  const titleEn = fm.title || path.split('/').pop().replace('.md','').replace(/_/g,' ');
+  const titleZh = fm.title_zh || '';
+  const score = parseFloat(fm.quality_score) || 0;
+  const authors = fm.authors || '';
+  const published = fm.published || '';
+  const abstract = extractAbstract(content);
+
+  // Build rich header
+  let headerHTML = '<div class="wiki-article-header">';
+
+  // Score badge (left of title)
+  if (score >= 8.0) {
+    headerHTML += `<span class="wiki-score-badge high">${score.toFixed(1)}</span> `;
+  } else if (score >= 6.0) {
+    headerHTML += `<span class="wiki-score-badge mid">${score.toFixed(1)}</span> `;
+  } else if (score > 0) {
+    headerHTML += `<span class="wiki-score-badge low">${score.toFixed(1)}</span> `;
+  }
+
+  headerHTML += `<span>${escHtml(titleEn)}</span>`;
+  if (titleZh) headerHTML += `<span class="wiki-title-zh">${escHtml(titleZh)}</span>`;
+
+  // Meta line
+  const metaParts = [];
+  if (authors) metaParts.push(`<i class="fas fa-user-edit text-slate-400 text-xs mr-0.5"></i> ${escHtml(authors.split(',')[0])} et al.`);
+  if (published) metaParts.push(`<i class="fas fa-calendar text-slate-400 text-xs mr-0.5"></i> ${published}`);
+  const venueTag = fm.source || fm.domain || '';
+  if (venueTag) metaParts.push(`<span class="wiki-venue-tag">${escHtml(venueTag)}</span>`);
+
+  if (metaParts.length) {
+    headerHTML += '<div class="wiki-article-meta">' + metaParts.join(' &nbsp;·&nbsp; ') + '</div>';
+  }
+
+  // Abstract card
+  if (abstract && abstract.length > 20) {
+    headerHTML += `<div class="wiki-abstract-card"><span class="wiki-abstract-label">摘要</span>${escHtml(abstract)}</div>`;
+  }
+
+  // Draft badge
+  const isDraft = /^---[\s\S]*?\nstatus:\s*["']?draft/.test(content);
+  if (isDraft) headerHTML += '<span class="wiki-draft-badge">Draft</span>';
+
+  headerHTML += '</div>';
+
+  document.getElementById('wiki-page-title').innerHTML = headerHTML;
+
+  // Path badge
   document.getElementById('wiki-path-badge').textContent = path;
-  document.getElementById('wiki-view-body').innerHTML = md.render(content);
+
+  // Render body (strip frontmatter)
+  const body = content.replace(/^---[\s\S]*?\n---\n?/, '');
+  document.getElementById('wiki-view-body').innerHTML = md.render(body);
   document.getElementById('wiki-view-body').querySelectorAll('pre code').forEach(el => hljs.highlightElement(el));
   updateEditBtn();
 
-  // 内部 wiki 链接跳转
+  // Wiki links
   document.getElementById('wiki-view-body').querySelectorAll('a').forEach(a => {
     const href = a.getAttribute('href');
     if (!href || /^https?:\/\//.test(href) || !href.endsWith('.md')) return;
     a.addEventListener('click', e => {
       e.preventDefault();
       const parts = path.split('/'); parts.pop();
-      const resolved = resolveRelPath(parts.join('/'), href);
-      openFile(resolved);
+      openFile(resolveRelPath(parts.join('/'), href));
     });
     a.style.cursor = 'pointer';
   });
@@ -517,6 +696,33 @@ function toggleInbox() {
 
 function toggleInboxPanel() { toggleInbox(); }
 
+async function handleInboxUpload(fileList) {
+  if (!fileList || fileList.length === 0) return;
+  requireAuth(async () => {
+    let ok = 0, err = 0;
+    for (const file of fileList) {
+      const form = new FormData();
+      form.append('file', file);
+      try {
+        const r = await fetch('/api/wiki/inbox/upload', {method: 'POST', body: form});
+        const d = await r.json();
+        if (d.status === 'success') { ok++; } else { err++; }
+      } catch(_) { err++; }
+    }
+    await loadInbox();
+    // auto-expand inbox so user sees uploaded files
+    const body = document.getElementById('wiki-inbox-body');
+    const panel = document.getElementById('wiki-inbox-panel');
+    panel.classList.remove('hidden');
+    body.classList.remove('hidden');
+    document.getElementById('wiki-inbox-arrow').classList.add('open');
+    inboxOpen = true;
+    if (ok > 0 || err > 0) {
+      alert(`上传完成：${ok} 成功，${err} 失败`);
+    }
+  });
+}
+
 async function processInbox() {
   requireAuth(async () => {
     const btn = document.getElementById('wiki-process-btn');
@@ -585,9 +791,309 @@ async function processInbox() {
   });
 }
 
+// ── Review Queue ──
+async function loadReviewQueue() {
+  try {
+    const r = await fetch('/api/wiki/review-queue');
+    const d = await r.json();
+    if (d.status !== 'success') return;
+    reviewData = d.items || [];
+    renderReviewQueue();
+  } catch(_) {}
+}
+
+function renderReviewQueue() {
+  const panel = document.getElementById('wiki-review-panel');
+  const badge = document.getElementById('wiki-review-badge');
+  const count = reviewData.length;
+
+  const topCount = document.getElementById('topbar-review-count');
+  topCount.textContent = count;
+  topCount.classList.toggle('hidden', count === 0);
+
+  if (count === 0) {
+    panel.classList.add('hidden');
+    return;
+  }
+  panel.classList.remove('hidden');
+  badge.textContent = count;
+
+  const list = document.getElementById('wiki-review-list');
+  list.innerHTML = '';
+  for (const item of reviewData) {
+    const card = document.createElement('div');
+    card.className = 'review-card';
+    card.id = `review-${item.id}`;
+    card.dataset.itemId = item.id;
+
+    let scoreClass = 'low';
+    if (item.score >= 8.0) scoreClass = 'high';
+    else if (item.score >= 6.0) scoreClass = 'mid';
+
+    const hasAbstract = item.abstract && item.abstract.length > 100;
+    const abstractText = (item.abstract || item.reason || '暂无摘要');
+    const abstractShort = abstractText.slice(0, 200) + (abstractText.length > 200 ? '...' : '');
+    const abstractFull = abstractText.length > 200 ? abstractText : '';
+    const abstractId = 'abs-' + item.id;
+
+    // Build tag chips
+    const tags = (item.tags || []).slice(0, 6);
+    const tagChips = tags.map(t => {
+      let tc = 'tag-chip';
+      if (/^(ICML|ICLR|NeurIPS|AAAI|ACL|EMNLP)\d+$/.test(t)) tc += ' tag-conf';
+      else if (t === 'survey') tc += ' tag-survey';
+      else if (t === 'benchmark') tc += ' tag-bench';
+      return `<span class="${tc}">${escHtml(t)}</span>`;
+    }).join('');
+
+    // Arxiv link
+    const arxivLink = item.arxiv_id
+      ? `<a class="review-arxiv-link" href="https://arxiv.org/abs/${escHtml(item.arxiv_id)}" target="_blank"><i class="fas fa-external-link-alt mr-0.5"></i>arXiv:${escHtml(item.arxiv_id)}</a>`
+      : '';
+
+    // Authors display
+    const authorsText = item.authors || '';
+    const authorsShort = authorsText.length > 80 ? authorsText.slice(0, 80) + '...' : authorsText;
+
+    const titleHtml = item.url
+      ? `<a href="${escHtml(item.url)}" target="_blank" title="${escHtml(item.title)}">${escHtml(item.title)}</a>`
+      : escHtml(item.title);
+
+    card.innerHTML = `
+      <div class="review-card-title">${titleHtml}</div>
+      ${authorsText ? `<div class="review-card-authors">${escHtml(authorsShort)}</div>` : ''}
+      <div class="review-card-meta">
+        <span class="review-card-score ${scoreClass}">${item.score.toFixed(1)}</span>
+        <span>${escHtml((item.domain||'').replace(/_/g,' '))}</span>
+        <span>${escHtml(item.source||'')}</span>
+        ${item.published ? `<span>${item.published.slice(0,10)}</span>` : ''}
+      </div>
+      ${arxivLink}
+      ${tagChips ? `<div class="review-card-tags">${tagChips}</div>` : ''}
+      <div class="review-card-abstract">
+        <div class="review-abstract-text" id="${abstractId}-short">${escHtml(abstractShort)}</div>
+        ${abstractFull ? `<div class="review-abstract-text hidden" id="${abstractId}-full">${escHtml(abstractFull)}</div>
+        <button class="review-expand-btn" onclick="toggleAbstract('${abstractId}')" id="${abstractId}-btn">展开全文</button>` : ''}
+      </div>
+      <div class="review-card-actions">
+        <button class="review-btn-accept" onclick="reviewAction('${item.id}','accept')">
+          <i class="fas fa-check mr-0.5"></i> 入库
+        </button>
+        <button class="review-btn-skip" onclick="reviewAction('${item.id}','skip')">
+          <i class="fas fa-forward mr-0.5"></i> 跳过
+        </button>
+        <button class="review-btn-reject" onclick="reviewAction('${item.id}','reject')">
+          <i class="fas fa-times mr-0.5"></i> 拒绝
+        </button>
+        <button class="review-btn-filter" onclick="reviewAction('${item.id}','filter')">
+          <i class="fas fa-filter mr-0.5"></i> 不相关
+        </button>
+      </div>`;
+    list.appendChild(card);
+  }
+}
+
+function toggleAbstract(abstractId) {
+  const shortEl = document.getElementById(abstractId + '-short');
+  const fullEl = document.getElementById(abstractId + '-full');
+  const btn = document.getElementById(abstractId + '-btn');
+  if (!shortEl || !fullEl) return;
+  const isFull = !fullEl.classList.contains('hidden');
+  fullEl.classList.toggle('hidden', isFull);
+  shortEl.classList.toggle('hidden', !isFull);
+  btn.textContent = isFull ? '展开全文' : '收起';
+}
+
+function toggleReviewPanel() {
+  const body = document.getElementById('wiki-review-body');
+  const panel = document.getElementById('wiki-review-panel');
+  panel.classList.remove('hidden');
+  body.classList.toggle('hidden');
+  reviewOpen = !body.classList.contains('hidden');
+  document.getElementById('wiki-review-arrow').classList.toggle('open', reviewOpen);
+}
+
+async function reviewAction(itemId, action) {
+  requireAuth(async () => {
+    let reason = '';
+    if (action === 'reject') {
+      reason = prompt('拒绝原因（可选）：');
+      if (reason === null) return;
+    }
+    const labelMap = {accept:'入库', skip:'跳过', reject:'拒绝', filter:'过滤'};
+    try {
+      const r = await fetch('/api/wiki/review-queue/action', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({id: itemId, action, reason: reason || ''})
+      });
+      const d = await r.json();
+      if (d.status === 'success') {
+        if (d.action === 'accept' && d.ingested) {
+          await loadTree();
+        }
+        const card = document.getElementById(`review-${itemId}`);
+        if (card) card.remove();
+        reviewData = reviewData.filter(x => x.id !== itemId);
+        if (reviewData.length === 0) {
+          document.getElementById('wiki-review-panel').classList.add('hidden');
+        }
+        document.getElementById('wiki-review-badge').textContent = reviewData.length;
+      } else {
+        alert(labelMap[action] + '失败：' + (d.message || '未知错误'));
+      }
+    } catch(e) {
+      alert('操作失败：' + e.message);
+    }
+  });
+}
+
+// ── 全屏评审模式 ──
+let reviewFullscreen = false;
+
+function toggleReviewFullscreen() {
+  reviewFullscreen = !reviewFullscreen;
+  const panel = document.getElementById('wiki-review-panel');
+  const content = document.getElementById('wiki-content');
+  const left = document.querySelector('.wiki-left');
+  const topbar = document.querySelector('.wiki-topbar');
+  const btn = document.getElementById('wiki-review-fullscreen-btn');
+
+  if (reviewFullscreen) {
+    panel.classList.add('review-fullscreen');
+    if (left) left.style.display = 'none';
+    if (topbar) topbar.style.display = 'none';
+    content.style.marginLeft = '0';
+    content.style.padding = '16px';
+    btn.innerHTML = '<i class="fas fa-compress"></i>';
+    btn.title = '退出全屏 (Esc)';
+    document.body.style.overflow = 'hidden';
+  } else {
+    panel.classList.remove('review-fullscreen');
+    if (left) left.style.display = '';
+    if (topbar) topbar.style.display = '';
+    content.style.marginLeft = '';
+    content.style.padding = '';
+    btn.innerHTML = '<i class="fas fa-expand"></i>';
+    btn.title = '全屏评审模式 (Esc 退出)';
+    document.body.style.overflow = '';
+  }
+}
+
+// ── 键盘快捷键 ──
+document.addEventListener('keydown', function(e) {
+  if (!reviewOpen) return;
+  // Don't intercept when typing in input fields
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
+
+  // Get the first visible review card as target
+  const cards = document.querySelectorAll('.review-card');
+  if (!cards.length) return;
+
+  switch(e.key.toLowerCase()) {
+    case 'a':
+      e.preventDefault();
+      reviewAction(cards[0].dataset.itemId, 'accept');
+      break;
+    case 's':
+      e.preventDefault();
+      reviewAction(cards[0].dataset.itemId, 'skip');
+      break;
+    case 'r':
+      e.preventDefault();
+      reviewAction(cards[0].dataset.itemId, 'reject');
+      break;
+    case 'f':
+      e.preventDefault();
+      reviewAction(cards[0].dataset.itemId, 'filter');
+      break;
+    case 'arrowright':
+      e.preventDefault();
+      reviewAction(cards[0].dataset.itemId, 'skip');
+      break;
+    case 'escape':
+      if (reviewFullscreen) toggleReviewFullscreen();
+      break;
+  }
+});
+
 // ── 工具 ──
 function escHtml(s) {
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── 新建文件 ──
+let selectedTemplate = null;
+let templatesLoaded = false;
+
+async function showCreateModal() {
+  requireAuth(async () => {
+    const modal = document.getElementById('wiki-create-modal');
+    modal.style.display = 'flex';
+    document.getElementById('wiki-create-title').value = '';
+    document.getElementById('wiki-create-title').focus();
+
+    if (!templatesLoaded) {
+      try {
+        const r = await fetch('/api/wiki/templates');
+        const d = await r.json();
+        const grid = document.getElementById('wiki-template-grid');
+        grid.innerHTML = '';
+        const tmpls = d.templates || [];
+        selectedTemplate = tmpls.length > 0 ? tmpls[0].id : 'blank';
+        tmpls.forEach((t, i) => {
+          const card = document.createElement('div');
+          card.className = `wiki-template-card${i === 0 ? ' selected' : ''}`;
+          card.dataset.tid = t.id;
+          card.innerHTML = `<div class="wiki-template-label">${escHtml(t.label)}</div>
+            <div class="wiki-template-desc">${escHtml(t.desc)}</div>`;
+          card.onclick = () => {
+            grid.querySelectorAll('.wiki-template-card').forEach(c => c.classList.remove('selected'));
+            card.classList.add('selected');
+            selectedTemplate = t.id;
+          };
+          grid.appendChild(card);
+        });
+        templatesLoaded = true;
+      } catch(_) {}
+    }
+    setTimeout(() => document.getElementById('wiki-create-title').focus(), 100);
+  });
+}
+
+function closeCreateModal() {
+  document.getElementById('wiki-create-modal').style.display = 'none';
+}
+
+async function doCreate() {
+  const domain = document.getElementById('wiki-create-domain').value;
+  const title = document.getElementById('wiki-create-title').value.trim();
+  if (!title) { alert('请输入标题'); return; }
+
+  const st = selectedTemplate || 'blank';
+  const tmplMap = {
+    'deep_read': 'paper', 'skim': 'paper_skim',
+    'article_analysis': 'article', 'learning_notes': 'note',
+    'experiment_report': 'experiment', 'knowledge_card': 'knowledge_card',
+    'blank': 'draft'
+  };
+  const contentType = tmplMap[st] || 'draft';
+
+  try {
+    const r = await fetch('/api/wiki/create', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ domain, content_type: contentType, title, template_name: st })
+    });
+    const d = await r.json();
+    if (d.status === 'success') {
+      closeCreateModal();
+      await loadTree();
+      openFile(d.path);
+    } else {
+      alert('创建失败：' + (d.message || '未知错误'));
+    }
+  } catch(e) { alert('创建失败：' + e.message); }
 }
 
 // ── 启动 ──
