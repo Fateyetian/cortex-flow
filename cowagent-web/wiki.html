@@ -245,6 +245,7 @@ let reviewOpen = false;
 
 // ── 初始化 ──
 async function init() {
+  try {
   applyStoredTheme();
   await checkAuth();
   await loadTree();
@@ -252,6 +253,7 @@ async function init() {
   await loadReviewQueue();
   const urlPath = new URLSearchParams(location.search).get('path');
   if (urlPath) openFile(urlPath);
+  } catch(e) { console.error('Wiki init error:', e); alert('Wiki init error: ' + e.message); }
 }
 
 // ── 主题 ──
@@ -335,7 +337,7 @@ async function loadTree() {
     if (d.status !== 'success') return;
     treeData = d;
     renderTree(d, '');
-  } catch(_) {}
+  } catch(e) { console.error('loadTree error:', e); }
 }
 
 const DOMAIN_LABELS = {
@@ -853,10 +855,11 @@ async function loadReviewQueue() {
     if (d.status !== 'success') return;
     reviewData = d.items || [];
     renderReviewQueue();
-  } catch(_) {}
+  } catch(e) { console.error('loadReviewQueue error:', e); }
 }
 
 function renderReviewQueue() {
+  try {
   const panel = document.getElementById('wiki-review-panel');
   const badge = document.getElementById('wiki-review-badge');
   const topCount = document.getElementById('topbar-review-count');
@@ -887,9 +890,6 @@ function renderReviewQueue() {
     const enAbstract = (item.abstract || '').trim();
     const zhAbstract = (item.contribution || '').trim();
     const abstractId = 'abs-' + item.id;
-
-    // Source badge
-    const sourceBadge = formatVenue(item.source, item.tags);
 
     const sourceBadge = formatVenue(item.source, item.tags);
     const institution = extractInstitution(item.authors);
@@ -959,6 +959,7 @@ function renderReviewQueue() {
       </div>`;
     list.appendChild(card);
   }
+  } catch(e) { console.error('renderReviewQueue error:', e); }
 }
 
 // Event delegation: handle clicks on review cards (expand + action buttons)
