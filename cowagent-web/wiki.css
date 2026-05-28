@@ -554,6 +554,45 @@ html, body { height: 100%; margin: 0; }
 }
 .dark .review-venue-badge { background: #3b0764; color: #c4b5fd; }
 
+/* Institution badge */
+.review-inst-badge {
+  background: #fef3c7;
+  color: #92400e;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 500;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dark .review-inst-badge { background: #451a03; color: #fcd34d; }
+
+/* Reason text */
+.review-card-reason {
+  font-size: 11px;
+  color: #78716c;
+  margin: 3px 0;
+  padding: 3px 6px;
+  background: #fefce8;
+  border-radius: 4px;
+  border-left: 2px solid #eab308;
+  line-height: 1.4;
+}
+.dark .review-card-reason { background: #1c1917; color: #a8a29e; border-color: #a16207; }
+
+.review-card-authors {
+  font-size: 11px;
+  color: #78716c;
+  margin: 2px 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 3px;
+}
+.review-card-authors i { margin-top: 2px; flex-shrink: 0; }
+.dark .review-card-authors { color: #a8a29e; }
+
 .review-card-domain {
   font-size: 10px;
   color: #94a3b8;
@@ -651,13 +690,6 @@ html, body { height: 100%; margin: 0; }
 }
 
 /* Review card enhancements */
-.review-card-authors {
-  font-size: 11px;
-  color: #64748b;
-  margin-bottom: 4px;
-}
-.dark .review-card-authors { color: #94a3b8; }
-
 .review-arxiv-link {
   display: inline-block;
   margin: 4px 0;
@@ -699,7 +731,7 @@ html, body { height: 100%; margin: 0; }
 .dark .tag-framework { background: #3b0764; color: #c4b5fd; border-color: #581c87; }
 
 .review-card-abstract {
-  margin: 6px 0;
+  margin: 4px 0;
 }
 .review-abstract-text {
   font-size: 12px;
@@ -708,16 +740,52 @@ html, body { height: 100%; margin: 0; }
 }
 .dark .review-abstract-text { color: #94a3b8; }
 
-.review-expand-btn {
-  background: none;
-  border: none;
+.review-abstract-en,
+.review-abstract-zh {
+  margin-bottom: 4px;
+}
+.review-abstract-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-bottom: 3px;
+}
+.review-abstract-en .review-abstract-label { color: #2563eb; }
+.review-abstract-zh .review-abstract-label { color: #7c3aed; }
+.dark .review-abstract-en .review-abstract-label { color: #60a5fa; }
+.dark .review-abstract-zh .review-abstract-label { color: #a78bfa; }
+.review-abstract-body {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #475569;
+  padding-left: 2px;
+}
+.dark .review-abstract-body { color: #94a3b8; }
+.review-abstract-ellipsis {
   color: #6366f1;
+  font-weight: 600;
+  cursor: default;
+}
+
+.review-expand-btn {
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  color: #4f46e5;
   font-size: 11px;
   cursor: pointer;
-  padding: 2px 0;
-  text-decoration: underline;
+  padding: 2px 10px;
+  border-radius: 4px;
+  margin-top: 3px;
+  transition: all 0.15s;
 }
-.review-expand-btn:hover { color: #4f46e5; }
+.review-expand-btn:hover { background: #e0e7ff; color: #4338ca; }
+
+.review-title-link {
+  color: #1e293b;
+  text-decoration: none;
+}
+.review-title-link:hover { color: #6366f1; text-decoration: underline; }
 
 #wiki-review-refresh-btn {
   display: block;
@@ -1017,6 +1085,79 @@ html, body { height: 100%; margin: 0; }
 .review-fullscreen-btn:hover { background: #f1f5f9; color: #334155; }
 .dark .review-fullscreen-btn { border-color: #334155; color: #94a3b8; }
 .dark .review-fullscreen-btn:hover { background: #1e293b; color: #e2e8f0; }
+
+/* ── 已入库侧边栏 ── */
+#wiki-accepted-sidebar {
+  position: fixed;
+  right: 0;
+  top: 0;
+  width: 260px;
+  height: 100vh;
+  background: #f8fafc;
+  border-left: 1px solid #e2e8f0;
+  z-index: 1001;
+  overflow-y: auto;
+  padding: 0;
+  box-shadow: -2px 0 8px rgba(0,0,0,0.05);
+}
+.dark #wiki-accepted-sidebar { background: #0f172a; border-color: #334155; }
+
+.accepted-sidebar-header {
+  padding: 12px 14px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f1f5f9;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+  flex-wrap: wrap;
+}
+.dark .accepted-sidebar-header { background: #1e293b; border-color: #334155; color: #e2e8f0; }
+.accepted-stat {
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 500;
+  background: #e2e8f0;
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+.dark .accepted-stat { background: #334155; color: #94a3b8; }
+
+.accepted-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 12px;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.dark .accepted-item { border-color: #1e293b; }
+.accepted-item-score {
+  flex-shrink: 0;
+  width: 28px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 11px;
+  padding: 1px 0;
+  border-radius: 3px;
+}
+.accepted-item-score.high { background: #dcfce7; color: #16a34a; }
+.accepted-item-score.mid { background: #fef3c7; color: #d97706; }
+.accepted-item-score.low { background: #fee2e2; color: #dc2626; }
+.accepted-item-title {
+  color: #334155;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dark .accepted-item-title { color: #cbd5e1; }
+
+.review-fullscreen #wiki-review-body {
+  margin-right: 260px;
+  max-width: calc(100vw - 280px);
+}
 
 /* ── 响应式 ── */
 @media (max-width: 768px) {

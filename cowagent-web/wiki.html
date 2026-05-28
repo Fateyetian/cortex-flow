@@ -123,6 +123,17 @@
         </div>
       </div>
 
+      <!-- Accepted Papers Sidebar (visible in fullscreen mode) -->
+      <div id="wiki-accepted-sidebar" class="hidden">
+        <div class="accepted-sidebar-header">
+          <i class="fas fa-check-circle text-green-500"></i>
+          <span>已入库</span>
+          <span class="accepted-stat"><span id="accepted-count">0</span>篇</span>
+          <span class="accepted-stat">均分 <span id="accepted-avg">-</span></span>
+        </div>
+        <div id="accepted-list"></div>
+      </div>
+
       <!-- 新建按钮 -->
       <div id="wiki-new-btn-wrap">
         <button id="wiki-new-btn" onclick="showCreateModal()">
@@ -794,7 +805,6 @@ async function processInbox() {
 // ── Review Queue ──
 
 function formatVenue(source, tags) {
-  // Parse source string for venue info
   if (!source && !tags) return '';
   const src = (source || '').toLowerCase();
   const tagList = tags || [];
@@ -807,23 +817,33 @@ function formatVenue(source, tags) {
     return confMatch;
   }
 
-  // Parse from source
   if (src.includes('openreview')) {
     if (src.includes('oral')) return 'OpenReview Oral';
     if (src.includes('spotlight')) return 'OpenReview Spotlight';
     return 'OpenReview';
   }
   if (src.includes('paperdigest')) return 'PaperDigest';
+  if (src.includes('arxiv_batch')) return 'arXiv Search';
   if (src.includes('arxiv')) return 'arXiv';
+  if (src.includes('semantic_scholar')) return 'Semantic Scholar';
+  if (src.includes('hf_')) return 'HuggingFace';
   if (src.includes('web_search') || src.includes(':')) {
     const parts = source.split(':');
     if (parts.length > 1 && parts[1].length > 2) {
       const v = parts[1].replace(/_/g,' ');
-      return v.replace(/20\d{2}$/, ' $&');
+      return v.charAt(0).toUpperCase() + v.slice(1).replace(/20\d{2}$/, ' $&');
     }
   }
-  if (src.includes('hf_trending')) return 'HF Trending';
   return '';
+}
+
+function extractInstitution(authors) {
+  if (!authors) return '';
+  const m = authors.match(/\(([^)]+)\)/);
+  if (!m) return '';
+  const inst = m[1];
+  if (inst.length > 60) return inst.slice(0, 57) + '...';
+  return inst;
 }
 
 async function loadReviewQueue() {
@@ -839,18 +859,17 @@ async function loadReviewQueue() {
 function renderReviewQueue() {
   const panel = document.getElementById('wiki-review-panel');
   const badge = document.getElementById('wiki-review-badge');
+  const topCount = document.getElementById('topbar-review-count');
   const count = reviewData.length;
 
-  const topCount = document.getElementById('topbar-review-count');
-  topCount.textContent = count;
-  topCount.classList.toggle('hidden', count === 0);
+  if (topCount) { topCount.textContent = count; topCount.classList.toggle('hidden', count === 0); }
+  if (badge) badge.textContent = count;
 
   if (count === 0) {
     panel.classList.add('hidden');
     return;
   }
   panel.classList.remove('hidden');
-  badge.textContent = count;
 
   const list = document.getElementById('wiki-review-list');
   list.innerHTML = '';
@@ -859,101 +878,124 @@ function renderReviewQueue() {
     card.className = 'review-card';
     card.id = `review-${item.id}`;
     card.dataset.itemId = item.id;
+    card.dataset.expanded = '0';
 
     let scoreClass = 'low';
     if (item.score >= 8.0) scoreClass = 'high';
     else if (item.score >= 6.0) scoreClass = 'mid';
 
-    	    const hasAbstract = item.abstract && item.abstract.length > 60;
-	    const abstractText = (item.abstract || item.reason || '暂无摘要');
-	    const abstractShort = abstractText.slice(0, 250) + (abstractText.length > 250 ? '...' : '');
-	    const abstractFull = abstractText.length > 250 ? abstractText : '';
-	    const abstractId = 'abs-' + item.id;
+    const enAbstract = (item.abstract || '').trim();
+    const zhAbstract = (item.contribution || '').trim();
+    const abstractId = 'abs-' + item.id;
 
-	    // Venue badge
-	    const venueBadge = formatVenue(item.source, item.tags);
+    // Source badge
+    const sourceBadge = formatVenue(item.source, item.tags);
 
-	    // Authors
-	    const authorsText = item.authors || '';
-	    const authorsFull = authorsText.length > 120;
-	    const authorsShort = authorsFull ? authorsText.slice(0, 110) + '…' : authorsText;
+    const sourceBadge = formatVenue(item.source, item.tags);
+    const institution = extractInstitution(item.authors);
 
-	    // Tags
-	    const tags = (item.tags || []).slice(0, 8);
-	    const tagChips = tags.map(t => {
-	      let tc = 'tag-chip';
-	      if (/^(ICML|ICLR|NeurIPS|AAAI|ACL|EMNLP|TMLR|CVPR|ICCV)\d*$/i.test(t)) tc += ' tag-conf';
-	      else if (/survey/i.test(t)) tc += ' tag-survey';
-	      else if (/benchmark/i.test(t)) tc += ' tag-bench';
-	      else if (/framework/i.test(t)) tc += ' tag-framework';
-	      return `<span class="${tc}">${escHtml(t)}</span>`;
-	    }).join('');
+    const authorsText = item.authors || '';
+    const authorsShort = authorsText.length > 100 ? authorsText.slice(0, 97) + '…' : authorsText;
 
-	    // Arxiv link
-	    const arxivLink = item.arxiv_id
-	      ? `<a class="review-arxiv-link" href="https://arxiv.org/abs/${escHtml(item.arxiv_id)}" target="_blank"><i class="fas fa-book-open mr-0.5"></i>arXiv:${escHtml(item.arxiv_id)}</a>`
-	      : '';
+    const tags = (item.tags || []).slice(0, 6);
+    const tagChips = tags.map(t => {
+      let tc = 'tag-chip';
+      if (/^(ICML|ICLR|NeurIPS|AAAI|ACL|EMNLP|TMLR|CVPR|ICCV)\d*$/i.test(t)) tc += ' tag-conf';
+      else if (/survey/i.test(t)) tc += ' tag-survey';
+      else if (/benchmark/i.test(t)) tc += ' tag-bench';
+      else if (/framework/i.test(t)) tc += ' tag-framework';
+      return `<span class="${tc}">${escHtml(t)}</span>`;
+    }).join('');
 
-	    // Bilingual title
-	    const titleZhHtml = item.title_zh
-	      ? `<div class="review-card-title-zh">${escHtml(item.title_zh)}</div>`
-	      : '';
-	    const titleHtml = item.url
-	      ? `<a href="${escHtml(item.url)}" target="_blank">${escHtml(item.title)}</a>`
-	      : escHtml(item.title);
+    const arxivLink = item.arxiv_id
+      ? `<a class="review-arxiv-link" href="https://arxiv.org/abs/${escHtml(item.arxiv_id)}" target="_blank"><i class="fas fa-book-open"></i> arXiv:${escHtml(item.arxiv_id)}</a>`
+      : '';
 
-	    // Reason
-	    const reasonHtml = item.reason && item.reason.length < 150
-	      ? `<div class="review-card-reason">${escHtml(item.reason)}</div>` : '';
+    const titleHtml = item.url
+      ? `<a href="${escHtml(item.url)}" target="_blank" class="review-title-link">${escHtml(item.title)}</a>`
+      : `<span class="review-title-link">${escHtml(item.title)}</span>`;
 
-	    card.innerHTML = `
-	      <div class="review-card-header">
-	        <span class="review-card-score ${scoreClass}">${item.score.toFixed(1)}</span>
-	        ${venueBadge ? `<span class="review-venue-badge">${venueBadge}</span>` : ''}
-	        <span class="review-card-domain">${escHtml((item.domain||'agentic_rl').replace(/_/g,' '))}</span>
-	        ${item.published ? `<span class="review-card-date">${escHtml(String(item.published).slice(0,10))}</span>` : ''}
-	      </div>
-	      <div class="review-card-title">${titleHtml}</div>
-	      ${titleZhHtml}
-	      ${authorsText ? `<div class="review-card-authors" title="${escHtml(authorsText.slice(0,350))}">${escHtml(authorsShort)}${authorsFull ? '<span class=\'review-authors-more\'> [+]</span>' : ''}</div>` : ''}
-	      ${reasonHtml}
-	      <div class="review-card-meta-row">
-	        ${arxivLink}
-	        ${tagChips ? `<div class="review-card-tags">${tagChips}</div>` : ''}
-	      </div>
-	      <div class="review-card-abstract">
-	        <div class="review-abstract-text" id="${abstractId}-short">${escHtml(abstractShort)}</div>
-	        ${abstractFull ? `<div class="review-abstract-text hidden" id="${abstractId}-full">${escHtml(abstractFull)}</div>
-	        <button class="review-expand-btn" onclick="toggleAbstract('${abstractId}')" id="${abstractId}-btn">展开全文</button>` : ''}
-	      </div>
-	      <div class="review-card-actions">
-	        <button class="review-btn-accept" onclick="reviewAction('${item.id}','accept')">
-	          <i class="fas fa-check mr-0.5"></i> 入库
-	        </button>
-	        <button class="review-btn-skip" onclick="reviewAction('${item.id}','skip')">
-	          <i class="fas fa-forward mr-0.5"></i> 跳过
-	        </button>
-	        <button class="review-btn-reject" onclick="reviewAction('${item.id}','reject')">
-	          <i class="fas fa-times mr-0.5"></i> 拒绝
-	        </button>
-	        <button class="review-btn-filter" onclick="reviewAction('${item.id}','filter')">
-	          <i class="fas fa-filter mr-0.5"></i> 不相关
-	        </button>
-	      </div>`;
-	    list.appendChild(card);
+    const reasonText = (item.reason || '').trim();
+
+    card.innerHTML = `
+      <div class="review-card-header">
+        <span class="review-card-score ${scoreClass}">${item.score.toFixed(1)}</span>
+        ${sourceBadge ? `<span class="review-venue-badge">${sourceBadge}</span>` : ''}
+        ${institution ? `<span class="review-inst-badge" title="${escHtml(institution)}"><i class="fas fa-university"></i> ${escHtml(institution)}</span>` : ''}
+        ${item.published ? `<span class="review-card-date">${escHtml(String(item.published).slice(0,10))}</span>` : ''}
+      </div>
+      <div class="review-card-title">${titleHtml}</div>
+      ${item.title_zh ? `<div class="review-card-title-zh">${escHtml(item.title_zh)}</div>` : ''}
+      ${authorsText ? `<div class="review-card-authors" title="${escHtml(authorsText)}"><i class="fas fa-users"></i> ${escHtml(authorsShort)}</div>` : ''}
+      ${reasonText ? `<div class="review-card-reason"><i class="fas fa-lightbulb"></i> ${escHtml(reasonText)}</div>` : ''}
+      <div class="review-card-meta-row">
+        ${arxivLink}
+        ${tagChips ? `<div class="review-card-tags">${tagChips}</div>` : ''}
+      </div>
+      <div class="review-card-abstract">
+        ${enAbstract ? `<div class="review-abstract-en">
+          <div class="review-abstract-label">Abstract</div>
+          <div class="review-abstract-body" id="${abstractId}-en" data-full="${escHtml(enAbstract).replace(/"/g,'&quot;')}">${escHtml(enAbstract.slice(0, 250))}${enAbstract.length > 250 ? '<span class="review-abstract-ellipsis">...</span>' : ''}</div>
+        </div>` : ''}
+        ${zhAbstract ? `<div class="review-abstract-zh">
+          <div class="review-abstract-label">中文摘要</div>
+          <div class="review-abstract-body">${escHtml(zhAbstract)}</div>
+        </div>` : ''}
+        ${(enAbstract.length > 250) ? `<button class="review-expand-btn" data-abs-id="${abstractId}">展开全文</button>` : ''}
+      </div>
+      <div class="review-card-actions">
+        <button class="review-btn-accept" data-action="accept" data-item-id="${item.id}">
+          <i class="fas fa-check"></i> 入库
+        </button>
+        <button class="review-btn-skip" data-action="skip" data-item-id="${item.id}">
+          <i class="fas fa-forward"></i> 跳过
+        </button>
+        <button class="review-btn-reject" data-action="reject" data-item-id="${item.id}">
+          <i class="fas fa-times"></i> 拒绝
+        </button>
+        <button class="review-btn-filter" data-action="filter" data-item-id="${item.id}">
+          <i class="fas fa-filter"></i> 不相关
+        </button>
+      </div>`;
+    list.appendChild(card);
   }
 }
 
-function toggleAbstract(abstractId) {
-  const shortEl = document.getElementById(abstractId + '-short');
-  const fullEl = document.getElementById(abstractId + '-full');
-  const btn = document.getElementById(abstractId + '-btn');
-  if (!shortEl || !fullEl) return;
-  const isFull = !fullEl.classList.contains('hidden');
-  fullEl.classList.toggle('hidden', isFull);
-  shortEl.classList.toggle('hidden', !isFull);
-  btn.textContent = isFull ? '展开全文' : '收起';
+// Event delegation: handle clicks on review cards (expand + action buttons)
+document.getElementById('wiki-review-list').addEventListener('click', function(e) {
+  const expandBtn = e.target.closest('.review-expand-btn');
+  if (expandBtn) {
+    e.preventDefault();
+    toggleAbstract(expandBtn.dataset.absId, expandBtn);
+    return;
+  }
+  const actionBtn = e.target.closest('[data-action]');
+  if (actionBtn) {
+    e.preventDefault();
+    reviewAction(actionBtn.dataset.itemId, actionBtn.dataset.action);
+    return;
+  }
+});
+
+function toggleAbstract(absId, btn) {
+  const enDiv = document.getElementById(absId + '-en');
+  if (!enDiv) return;
+  const card = enDiv.closest('.review-card');
+  if (!card) return;
+  const isExpanded = card.dataset.expanded === '1';
+  const fullText = enDiv.dataset.full || '';
+
+  if (isExpanded) {
+    enDiv.innerHTML = escHtml(fullText.slice(0, 250)) + (fullText.length > 250 ? '<span class="review-abstract-ellipsis">...</span>' : '');
+    card.dataset.expanded = '0';
+    if (btn) btn.textContent = '展开全文';
+  } else {
+    enDiv.innerHTML = escHtml(fullText);
+    card.dataset.expanded = '1';
+    if (btn) btn.textContent = '收起';
+  }
 }
+
 
 function toggleReviewPanel() {
   const body = document.getElementById('wiki-review-body');
@@ -962,6 +1004,28 @@ function toggleReviewPanel() {
   body.classList.toggle('hidden');
   reviewOpen = !body.classList.contains('hidden');
   document.getElementById('wiki-review-arrow').classList.toggle('open', reviewOpen);
+}
+
+// ── 已入库追踪 ──
+let acceptedPapers = [];
+let acceptedStats = { count: 0, totalScore: 0, domains: {} };
+
+function updateAcceptedSidebar() {
+  const sidebar = document.getElementById('wiki-accepted-sidebar');
+  const countEl = document.getElementById('accepted-count');
+  const avgEl = document.getElementById('accepted-avg');
+  const listEl = document.getElementById('accepted-list');
+
+  if (countEl) countEl.textContent = acceptedStats.count;
+  if (avgEl) avgEl.textContent = acceptedStats.count > 0 ? (acceptedStats.totalScore / acceptedStats.count).toFixed(1) : '-';
+
+  if (listEl) {
+    listEl.innerHTML = acceptedPapers.slice(-20).reverse().map(p => `
+      <div class="accepted-item">
+        <span class="accepted-item-score ${p.score >= 8 ? 'high' : p.score >= 6 ? 'mid' : 'low'}">${p.score.toFixed(1)}</span>
+        <span class="accepted-item-title" title="${escHtml(p.title)}">${escHtml(p.title.slice(0, 60))}${p.title.length > 60 ? '…' : ''}</span>
+      </div>`).join('');
+  }
 }
 
 async function reviewAction(itemId, action) {
@@ -983,18 +1047,28 @@ async function reviewAction(itemId, action) {
       const d = await r.json();
       if (d.status === 'success') {
         if (action === 'accept') {
+          // Track accepted paper
+          const item = reviewData.find(x => x.id === itemId);
+          if (item) {
+            acceptedPapers.push({ title: item.title, score: item.score, domain: item.domain });
+            acceptedStats.count++;
+            acceptedStats.totalScore += item.score || 0;
+            acceptedStats.domains[item.domain] = (acceptedStats.domains[item.domain] || 0) + 1;
+            updateAcceptedSidebar();
+          }
           if (card) {
             card.style.opacity = '1';
             card.style.borderLeft = '3px solid #22c55e';
             card.querySelector('.review-card-actions').innerHTML = '<span style="color:#16a34a;font-size:12px;font-weight:600">已加入处理队列</span>';
-            setTimeout(() => { if (card) { card.style.opacity = '0.5'; setTimeout(() => { if (card) card.remove(); }, 2000); } }, 1500);
+            setTimeout(() => { if (card) { card.style.opacity = '0.5'; setTimeout(() => { if (card && card.parentNode) card.remove(); updateReviewCounts(); }, 2000); } }, 1500);
           }
+          // Silent background tree refresh after delay (no blocking)
+          setTimeout(() => { loadTree().catch(() => {}); }, 3000);
         } else {
           if (card) card.remove();
         }
         reviewData = reviewData.filter(x => x.id !== itemId);
-        document.getElementById('wiki-review-badge').textContent = reviewData.length;
-        if (action === 'accept') await loadTree();
+        updateReviewCounts();
       } else {
         if (card) card.style.opacity = '1';
         alert(labelMap[action] + '失败：' + (d.message || '未知错误'));
@@ -1005,12 +1079,19 @@ async function reviewAction(itemId, action) {
   });
 }
 
+function updateReviewCounts() {
+  document.getElementById('wiki-review-badge').textContent = reviewData.length;
+  const topCount = document.getElementById('topbar-review-count');
+  if (topCount) topCount.textContent = reviewData.length;
+}
+
 // ── 全屏评审模式 ──
 let reviewFullscreen = false;
 
 function toggleReviewFullscreen() {
   reviewFullscreen = !reviewFullscreen;
   const panel = document.getElementById('wiki-review-panel');
+  const sidebar = document.getElementById('wiki-accepted-sidebar');
   const content = document.getElementById('wiki-content');
   const left = document.querySelector('.wiki-left');
   const topbar = document.querySelector('.wiki-topbar');
@@ -1018,6 +1099,7 @@ function toggleReviewFullscreen() {
 
   if (reviewFullscreen) {
     panel.classList.add('review-fullscreen');
+    if (sidebar) sidebar.classList.remove('hidden');
     if (left) left.style.display = 'none';
     if (topbar) topbar.style.display = 'none';
     content.style.marginLeft = '0';
@@ -1027,6 +1109,7 @@ function toggleReviewFullscreen() {
     document.body.style.overflow = 'hidden';
   } else {
     panel.classList.remove('review-fullscreen');
+    if (sidebar) sidebar.classList.add('hidden');
     if (left) left.style.display = '';
     if (topbar) topbar.style.display = '';
     content.style.marginLeft = '';
